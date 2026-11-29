@@ -24,6 +24,7 @@ export default defineConfig({
         "src/lib/measurements.ts",
         "src/lib/mannequin.ts",
         "src/lib/garment.ts",
+        "src/lib/garment-chart.ts",
         "src/app/api/measurements/route.ts",
         "src/lib/build-info.ts",
         "src/middleware.ts",

@@ -6,6 +6,7 @@ import { DEFAULT_HEIGHT_CM, getHeightCm, getMeasurements } from "@/lib/body-prof
 import { DIM_WORDS, fitOfSize, recommendSize, type Measurements, type Verdict } from "@/lib/fit";
 import { garmentColor } from "@/lib/garment";
 import { Mannequin } from "@/components/profile/Mannequin";
+import { GARMENT_FIELDS, formatInches } from "@/components/shop/garment-format";
 
 const VERDICT: Record<Verdict, string> = {
   tight: "Tight at the",
@@ -96,7 +97,7 @@ export default async function TryOnPage({
           <div className="overflow-hidden rounded-2xl border border-line bg-card">
             <Mannequin
               body={body}
-              garment={{ type: product.type, color, spec: fit?.spec ?? {} }}
+              garment={{ type: product.type, color, spec: fit?.spec ?? {}, actual: fit?.garment }}
               alt={`${product.title} in size ${size} on a 3D body`}
             />
           </div>
@@ -162,18 +163,36 @@ export default async function TryOnPage({
               )}
               {fit && (
                 <p className="mt-2 text-xs text-mute">
-                  {fit.source === "label"
-                    ? "Sized from the measurement in the size label."
-                    : "Sized from a standard US size chart. This brand's own chart may differ."}
+                  {fit.source === "garment"
+                    ? `Sized from ${product.brand}'s measurements of this garment.`
+                    : fit.source === "label"
+                      ? "Sized from the measurement in the size label."
+                      : "Sized from a standard US size chart. This brand's own chart may differ."}
                 </p>
               )}
             </div>
 
+            {fit?.garment && (
+              <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-1 rounded-xl border border-line px-4 py-3 text-sm">
+                <p className="col-span-2 mb-1 text-xs font-medium uppercase tracking-wide text-mute">
+                  This garment in {size}
+                </p>
+                {GARMENT_FIELDS.filter(([k]) => fit.garment![k] !== undefined).map(([k, label]) => (
+                  <div key={k} className="contents">
+                    <dt className="text-mute">{label}</dt>
+                    <dd className="text-ink">{formatInches(fit.garment![k]!)}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+
             {bodyNote && <p className="mt-4 text-sm text-mute">{bodyNote}</p>}
 
             <p className="mt-6 text-xs leading-relaxed text-mute">
-              This is a simple {product.type.toLowerCase()} shape in the item&apos;s colour, not the exact garment. It
-              shows roughly how much room the size gives you.
+              This is a simple {product.type.toLowerCase()} shape in the item&apos;s colour, not the exact garment.{" "}
+              {fit?.garment
+                ? "Its size, length and sleeves follow the store's measurements of the real garment."
+                : "It shows roughly how much room the size gives you."}
             </p>
           </div>
         </div>

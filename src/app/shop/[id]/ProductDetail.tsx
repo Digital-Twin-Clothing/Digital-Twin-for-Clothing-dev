@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import type { Product } from "@/lib/shop";
-import type { Dim, FitResult } from "@/lib/fit";
+import type { Dim, FitResult, Source } from "@/lib/fit";
+import { GARMENT_FIELDS, formatInches } from "@/components/shop/garment-format";
 
 export type FitInfo =
   | { state: "signed-out" }
@@ -13,10 +14,12 @@ export type FitInfo =
 
 const DIM_WORD: Record<Dim, string> = { chest: "chest", waist: "waist", hip: "hips" };
 
-const BASIS = {
-  label: "Matched to the measurement in the size label.",
-  standard: "Based on a standard US size chart. This brand's own chart may differ.",
-};
+const BASIS = (source: Source, brand: string) =>
+  source === "garment"
+    ? `Based on ${brand}'s measurements of this garment.`
+    : source === "label"
+      ? "Matched to the measurement in the size label."
+      : "Based on a standard US size chart. This brand's own chart may differ.";
 
 function FitBox({ fit, brand }: { fit: FitInfo; brand: string }) {
   let body: React.ReactNode;
@@ -53,14 +56,14 @@ function FitBox({ fit, brand }: { fit: FitInfo; brand: string }) {
               {n}
             </p>
           ))}
-          <p className="mt-2 text-xs text-mute">{BASIS[r.source]}</p>
+          <p className="mt-2 text-xs text-mute">{BASIS(r.source, brand)}</p>
         </>
       );
     } else if (r.kind === "too-small") {
       body = (
         <>
           <p className="text-ink">The largest size in stock may be too small for you.</p>
-          <p className="mt-2 text-xs text-mute">{BASIS[r.source]}</p>
+          <p className="mt-2 text-xs text-mute">{BASIS(r.source, brand)}</p>
         </>
       );
     } else if (r.kind === "need") {
@@ -80,6 +83,46 @@ function FitBox({ fit, brand }: { fit: FitInfo; brand: string }) {
     <div className="mb-4 rounded-xl border border-line bg-card px-4 py-3 text-sm" aria-live="polite">
       <p className="mb-1 text-xs font-medium uppercase tracking-wide text-mute">Your size</p>
       {body}
+    </div>
+  );
+}
+
+function MeasurementsTable({ product }: { product: Product }) {
+  const chart = product.garment!;
+  const sizes = Object.keys(chart);
+  const fields = GARMENT_FIELDS.filter(([k]) => sizes.some((sz) => chart[sz][k] !== undefined));
+  return (
+    <div className="mt-10">
+      <h2 className="mb-1 text-sm font-medium text-ink">Garment measurements</h2>
+      <p className="mb-3 text-xs text-mute">
+        {product.brand}&apos;s measurements of the garment itself, in inches. Chest and leg opening are all the way round.
+      </p>
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <thead>
+            <tr className="border-b border-line text-mute">
+              <th className="py-2 pr-4 font-normal">Size</th>
+              {fields.map(([k, label]) => (
+                <th key={k} className="py-2 pr-4 font-normal">
+                  {label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {sizes.map((sz) => (
+              <tr key={sz} className="border-b border-line last:border-0">
+                <td className="py-2 pr-4 font-medium text-ink">{sz}</td>
+                {fields.map(([k]) => (
+                  <td key={k} className="py-2 pr-4 text-ink">
+                    {chart[sz][k] !== undefined ? formatInches(chart[sz][k]!) : "–"}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
@@ -186,6 +229,8 @@ export function ProductDetail({ product, fit }: { product: Product; fit: FitInfo
         >
           View on {new URL(product.url).hostname.replace("www.", "")} ↗
         </a>
+
+        {product.garment && <MeasurementsTable product={product} />}
 
         <dl className="mt-10 divide-y divide-line border-t border-line">
           {rows.map(([k, v]) => (

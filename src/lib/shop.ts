@@ -1,4 +1,5 @@
 import { unstable_cache } from "next/cache";
+import { parseGarmentChart, withoutTables, type GarmentChart } from "@/lib/garment-chart";
 
 export type ClothingType =
   | "T-Shirts"
@@ -28,6 +29,8 @@ export type Product = {
   sizes: string[];
   /** Colour names from the store's colour option, if it has one. */
   colors: string[];
+  /** The store's own measurements of this garment per size, when it publishes them. */
+  garment: GarmentChart | null;
   /** Link to the product on the original store. */
   url: string;
 };
@@ -45,10 +48,22 @@ type ShopifyProduct = {
   images: { src: string }[];
 };
 
-const STORES = [
+type Store = {
+  key: string;
+  domain: string;
+  pages: number;
+  /** Used when a product is not tagged men's or women's. */
+  defaultGender?: "men" | "women";
+  /** Show products that come with garment measurements first. */
+  preferMeasured?: boolean;
+};
+
+const STORES: Store[] = [
   { key: "gs", domain: "gymshark.com", pages: 2 },
   { key: "fn", domain: "fashionnova.com", pages: 2 },
   { key: "ts", domain: "taylorstitch.com", pages: 1 },
+  // Publishes per-size garment measurements; untagged items are menswear.
+  { key: "ald", domain: "aimeleondore.com", pages: 2, defaultGender: "men", preferMeasured: true },
 ];
 
 const MAX_PER_STORE = 130;
@@ -113,7 +128,7 @@ function sized(url: string): string {
   return url + (url.includes("?") ? "&" : "?") + "width=900";
 }
 
-function normalize(p: ShopifyProduct, store: { key: string; domain: string }): Product | null {
+function normalize(p: ShopifyProduct, store: Store): Product | null {
   const type = classify(p);
   if (!type || p.images.length === 0) return null;
 
@@ -136,7 +151,7 @@ function normalize(p: ShopifyProduct, store: { key: string; domain: string }): P
   const price = Math.min(...available.map((v) => parseFloat(v.price)));
   if (!isFinite(price) || price <= 0) return null;
 
-  const text = stripHtml(p.body_html ?? "");
+  const text = stripHtml(withoutTables(p.body_html ?? ""));
   const description = text.length > 420 ? text.slice(0, 417).trimEnd() + "…" : text;
 
   return {
@@ -149,14 +164,15 @@ function normalize(p: ShopifyProduct, store: { key: string; domain: string }): P
     materials: extractMaterials(text),
     brand: p.vendor,
     type,
-    gender: genderOf(p),
+    gender: genderOf(p) ?? store.defaultGender ?? null,
     sizes,
     colors,
+    garment: parseGarmentChart(p.body_html),
     url: `https://${store.domain}/products/${p.handle}`,
   };
 }
 
-async function fetchStore(store: (typeof STORES)[number]): Promise<Product[]> {
+async function fetchStore(store: Store): Promise<Product[]> {
   const out: Product[] = [];
   for (let page = 1; page <= store.pages; page++) {
     try {
@@ -175,6 +191,7 @@ async function fetchStore(store: (typeof STORES)[number]): Promise<Product[]> {
       break;
     }
   }
+  if (store.preferMeasured) out.sort((a, b) => Number(!!b.garment) - Number(!!a.garment));
   return out.slice(0, MAX_PER_STORE);
 }
 
@@ -188,7 +205,7 @@ async function loadProducts(): Promise<Product[]> {
   return mixed;
 }
 
-export const getProducts = unstable_cache(loadProducts, ["shop-products-v3"], { revalidate: 3600 });
+export const getProducts = unstable_cache(loadProducts, ["shop-products-v4"], { revalidate: 3600 });
 
 export async function getProduct(id: string): Promise<Product | undefined> {
   return (await getProducts()).find((p) => p.id === id);

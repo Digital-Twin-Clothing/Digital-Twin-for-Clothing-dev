@@ -8,6 +8,7 @@
 import * as THREE from "three";
 import type { ClothingType } from "@/lib/shop";
 import type { Spec } from "@/lib/fit";
+import type { GarmentDims } from "@/lib/garment-chart";
 import { DEPTH, lathe, placeArm, radiusAt, type BodyLayout, type Profile } from "@/lib/mannequin";
 
 const CM_PER_INCH = 2.54;
@@ -45,19 +46,26 @@ export type GarmentInput = {
   color: string;
   /** The chosen size's body measurements in inches (top of range); missing values fall back to the body. */
   spec: Spec;
+  /** The garment's own measurements for the chosen size, when the store published them. Used as-is, no ease added. */
+  actual?: GarmentDims;
 };
+
+const M_PER_INCH = 0.0254;
 
 /** Scale of the garment over the body at each landmark: >1 is room, 1 means it hugs. */
 export function garmentScales(layout: BodyLayout, input: GarmentInput) {
   const ease = SHAPES[input.type].ease / 100;
-  const scale = (bodyGirth: number, sizeInches: number | undefined) => {
-    const target = (sizeInches !== undefined ? (sizeInches * CM_PER_INCH) / 100 : bodyGirth) + ease;
+  const scale = (bodyGirth: number, sizeInches: number | undefined, garmentInches: number | undefined) => {
+    const target =
+      garmentInches !== undefined
+        ? garmentInches * M_PER_INCH // the real garment: already includes its room
+        : (sizeInches !== undefined ? (sizeInches * CM_PER_INCH) / 100 : bodyGirth) + ease;
     return Math.max(SKIN_GAP, target / bodyGirth);
   };
   return {
-    chest: scale(layout.chest, input.spec.chest),
-    waist: scale(layout.waist, input.spec.waist),
-    hip: scale(layout.hip, input.spec.hip),
+    chest: scale(layout.chest, input.spec.chest, input.actual?.chest),
+    waist: scale(layout.waist, input.spec.waist, input.actual?.waist),
+    hip: scale(layout.hip, input.spec.hip, input.actual?.hip),
   };
 }
 
@@ -94,7 +102,11 @@ export function buildGarment(layout: BodyLayout, input: GarmentInput): THREE.Gro
   group.name = "garment";
 
   if (shape.torso) {
-    const bottom = shape.torso.hem !== undefined ? shape.torso.hem * H : y[shape.torso.from] + (shape.torso.from === "crotch" ? 0.002 * H : 0);
+    let bottom = shape.torso.hem !== undefined ? shape.torso.hem * H : y[shape.torso.from] + (shape.torso.from === "crotch" ? 0.002 * H : 0);
+    // Real body length is measured from the top of the shoulder by the neck.
+    if (shape.torso.to === "shoulder" && !shape.skirt && input.actual?.bodyLength) {
+      bottom = clamp(y.neck - input.actual.bodyLength * M_PER_INCH, 0.3 * H, y.chest - 0.05 * H);
+    }
     const top = shape.torso.to === "shoulder" ? y.shoulder : y.waist + 0.01 * H;
     // Tops hang straight down from the chest instead of following the waist in.
     const boxy = !!shape.sleeve || input.type === "Outerwear";
@@ -131,10 +143,20 @@ export function buildGarment(layout: BodyLayout, input: GarmentInput): THREE.Gro
 
   if (shape.legHem !== undefined) {
     const top = 0.505 * H;
-    const hem = shape.legHem * H;
+    // Long trousers stop at the ankle (they rest on the shoe), however long the inseam is.
+    const hem = input.actual?.inseam
+      ? clamp(y.crotch - input.actual.inseam * M_PER_INCH, y.ankle + 0.005 * H, 0.45 * H)
+      : shape.legHem * H;
     const legScale = Math.max(SKIN_GAP, Math.min(s.hip, 1.6));
+    // With a real leg opening, taper from the thigh down to that opening.
+    let hemScale = legScale;
+    if (input.actual?.legOpening) {
+      const openingR = (input.actual.legOpening * M_PER_INCH) / (2 * Math.PI);
+      hemScale = clamp(openingR / Math.max(radiusAt(layout.leg, hem), 0.01 * H), SKIN_GAP, 2.5);
+    }
+    const legScaleAt = (yy: number) => hemScale + ((legScale - hemScale) * (yy - hem)) / (top - hem);
     for (const side of [-1, 1]) {
-      const leg = lathe(tube(layout.leg, hem, top, () => legScale), mat);
+      const leg = lathe(tube(layout.leg, hem, top, legScaleAt), mat);
       leg.position.x = side * layout.legX;
       leg.name = side < 0 ? "garment-leg-right" : "garment-leg-left";
       group.add(leg);
@@ -142,7 +164,10 @@ export function buildGarment(layout: BodyLayout, input: GarmentInput): THREE.Gro
   }
 
   if (shape.sleeve) {
-    const length = shape.sleeve * H;
+    // Real sleeve length is measured from the centre back of the neck, so take off the shoulder.
+    const length = input.actual?.sleeveLength
+      ? clamp(input.actual.sleeveLength * M_PER_INCH - layout.armX, 0.04 * H, 0.42 * H)
+      : shape.sleeve * H;
     const sleeveScale = Math.max(SKIN_GAP, Math.min(s.chest * 1.05, 1.7));
     for (const side of [-1, 1]) {
       const points = tube(layout.arm, -length, 0, () => sleeveScale);
@@ -180,4 +205,8 @@ export function garmentColor(product: { title: string; colors: string[] }, color
     for (const [re, hex] of COLORS) if (re.test(text)) return hex;
   }
   return "#5c6470";
+}
+
+function clamp(v: number, min: number, max: number) {
+  return Math.min(max, Math.max(min, v));
 }

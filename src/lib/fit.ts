@@ -1,20 +1,33 @@
 // Size recommendation: compares the user's body measurements with a product's sizes.
 //
-// The stores we pull from do not publish their size charts in their product data,
-// so sizes are matched in one of two ways, and the result says which:
+// Sizes are matched in one of three ways, and the result says which:
+//   "garment":  the store published measurements of the garment itself (best); the
+//               body is compared with the garment, allowing the room that type of
+//               clothing normally has
 //   "label":    the size itself is a measurement (waist 32, or Taylor Stitch "M - 40" = 40" chest)
 //   "standard": a typical US body-measurement chart, NOT the brand's own chart
-// All chart values are the TOP of each size's range, in inches.
+// Body-chart values are the TOP of each size's range, in inches.
 
 import type { ClothingType } from "@/lib/shop";
+import type { GarmentChart, GarmentDims } from "@/lib/garment-chart";
 
 export type Measurements = { chestCm?: number | null; waistCm?: number | null; hipCm?: number | null };
 export type Dim = "chest" | "waist" | "hip";
 export type Spec = Partial<Record<Dim, number>>;
 
+export type Source = "garment" | "label" | "standard";
+
+/** What the fit logic needs to know about a product. */
+export type FitProduct = {
+  type: ClothingType;
+  gender: "men" | "women" | null;
+  sizes: string[];
+  garment?: GarmentChart | null;
+};
+
 export type FitResult =
-  | { kind: "recommended"; size: string; source: "label" | "standard"; notes: string[] }
-  | { kind: "too-small"; source: "label" | "standard" } // the largest size in stock is too small
+  | { kind: "recommended"; size: string; source: Source; notes: string[] }
+  | { kind: "too-small"; source: Source } // the largest size in stock is too small
   | { kind: "need"; missing: Dim[] } // the user has not entered these measurements
   | { kind: "unsupported" }; // no chart for this item (one size, unknown gender, unusual labels)
 
@@ -106,10 +119,9 @@ function resolve(label: string, gender: "men" | "women"): { spec: Spec; source: 
 
 const DIM_WORD: Record<Dim, string> = { chest: "chest", waist: "waist", hip: "hips" };
 
-export function recommendSize(
-  product: { type: ClothingType; gender: "men" | "women" | null; sizes: string[] },
-  m: Measurements,
-): FitResult {
+export function recommendSize(product: FitProduct, m: Measurements): FitResult {
+  const byGarment = recommendByGarment(product, m);
+  if (byGarment) return byGarment;
   if (!product.gender) return { kind: "unsupported" };
   const gender = product.gender;
 
@@ -157,12 +169,26 @@ export function recommendSize(
 
 export type Verdict = "tight" | "snug" | "good" | "roomy";
 
+export type SizeFit = {
+  source: Source;
+  /** Body-chart values for the size (inches), when sized from a body chart. */
+  spec: Spec;
+  /** The garment's own measurements for the size, when the store published them. */
+  garment?: GarmentDims;
+  verdicts: { dim: Dim; verdict: Verdict }[];
+};
+
 /** How one particular size fits, measurement by measurement. Null if we have no chart for it. */
-export function fitOfSize(
-  product: { type: ClothingType; gender: "men" | "women" | null; sizes: string[] },
-  size: string,
-  m: Measurements,
-): { source: "label" | "standard"; spec: Spec; verdicts: { dim: Dim; verdict: Verdict }[] } | null {
+export function fitOfSize(product: FitProduct, size: string, m: Measurements): SizeFit | null {
+  const measured = garmentFor(product, size);
+  if (measured) {
+    const compared = relevantDims(product.type).filter((d) => measured[d] !== undefined);
+    const body = inchesOf(m);
+    const verdicts = compared.flatMap((dim) =>
+      body[dim] === undefined ? [] : [{ dim, verdict: garmentVerdict(product.type, dim, measured[dim]! - body[dim]!) }],
+    );
+    if (compared.length) return { source: "garment", spec: {}, garment: measured, verdicts };
+  }
   if (!product.gender) return null;
   const r = resolve(size, product.gender);
   if (!r) return null;
@@ -184,3 +210,77 @@ export function fitOfSize(
 }
 
 export const DIM_WORDS = DIM_WORD;
+
+// ---- Sizing from the garment's own measurements ----
+
+/** The room (garment minus body, inches) a garment of this type normally has at the chest. */
+const IDEAL_CHEST_EASE: Partial<Record<ClothingType, number>> = {
+  "T-Shirts": 4,
+  Shirts: 4,
+  Tops: 2,
+  "Sweaters & Hoodies": 6,
+  Outerwear: 8,
+  Dresses: 3,
+  "Sets & Jumpsuits": 4,
+};
+
+/** Below `tight` it is too small; below `snug` close; above `roomy` loose. Inches of room. */
+function easeBands(type: ClothingType, dim: Dim) {
+  if (dim === "chest") {
+    const ideal = IDEAL_CHEST_EASE[type] ?? 4;
+    return { tight: 0, snug: Math.max(0.5, ideal - 1.5), roomy: ideal + 4 };
+  }
+  // A pants waist size is the body waist it is made for, so zero room is normal.
+  if (dim === "waist") return { tight: -0.75, snug: 0, roomy: 3 };
+  return { tight: 0, snug: 1.5, roomy: 6 };
+}
+
+function garmentVerdict(type: ClothingType, dim: Dim, room: number): Verdict {
+  const b = easeBands(type, dim);
+  return room < b.tight ? "tight" : room < b.snug ? "snug" : room > b.roomy ? "roomy" : "good";
+}
+
+function inchesOf(m: Measurements): Partial<Record<Dim, number>> {
+  return {
+    chest: m.chestCm ? m.chestCm / CM_PER_INCH : undefined,
+    waist: m.waistCm ? m.waistCm / CM_PER_INCH : undefined,
+    hip: m.hipCm ? m.hipCm / CM_PER_INCH : undefined,
+  };
+}
+
+function garmentFor(product: FitProduct, size: string): GarmentDims | undefined {
+  return product.garment?.[size] ?? product.garment?.[normalizeLetter(size)];
+}
+
+/** Recommends from garment measurements, or returns null so the body charts are used instead. */
+function recommendByGarment(product: FitProduct, m: Measurements): FitResult | null {
+  const candidates = product.sizes.flatMap((size) => {
+    const dims = garmentFor(product, size);
+    return dims ? [{ size, dims }] : [];
+  });
+  if (candidates.length === 0) return null;
+  const dims = relevantDims(product.type).filter((d) => candidates.every((c) => c.dims[d] !== undefined));
+  if (dims.length === 0) return null;
+
+  const body = inchesOf(m);
+  const missing = dims.filter((d) => body[d] === undefined);
+  if (missing.length) return { kind: "need", missing };
+
+  const sorted = [...candidates].sort((a, b) => dims.reduce((t, d) => t + a.dims[d]! - b.dims[d]!, 0));
+  const rated = sorted.map((c) => ({
+    ...c,
+    verdicts: dims.map((d) => ({ dim: d, verdict: garmentVerdict(product.type, d, c.dims[d]! - body[d]!) })),
+  }));
+  const comfortable = rated.find((c) => c.verdicts.every((v) => v.verdict === "good" || v.verdict === "roomy"));
+  const chosen = comfortable ?? rated.find((c) => c.verdicts.every((v) => v.verdict !== "tight"));
+  if (!chosen) return { kind: "too-small", source: "garment" };
+
+  const notes = chosen.verdicts.flatMap(({ dim, verdict }) =>
+    verdict === "snug"
+      ? [`May be snug at the ${DIM_WORD[dim]}.`]
+      : verdict === "roomy"
+        ? [`May be roomy at the ${DIM_WORD[dim]}.`]
+        : [],
+  );
+  return { kind: "recommended", size: chosen.size, source: "garment", notes };
+}
