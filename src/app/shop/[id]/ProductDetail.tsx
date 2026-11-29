@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { Product } from "@/lib/shop";
 import type { Dim, FitResult, Source } from "@/lib/fit";
 import { GARMENT_FIELDS, formatInches } from "@/components/shop/garment-format";
+import { replicaFor } from "@/lib/replicas";
 
 export type FitInfo =
   | { state: "signed-out" }
@@ -218,7 +219,7 @@ export function ProductDetail({ product, fit }: { product: Product; fit: FitInfo
           href={`/shop/${product.id}/try-on${size || recommended ? `?size=${encodeURIComponent((size ?? recommended)!)}` : ""}`}
           className="mt-3 block w-full rounded-full border border-ink px-6 py-3 text-center text-sm text-ink transition-colors hover:bg-ink hover:text-bg"
         >
-          Try on in 3D
+          {replicaFor(product) ? "Try on the 3D replica" : "Try on in 3D"}
         </Link>
 
         <a

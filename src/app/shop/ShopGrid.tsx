@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import type { ClothingType, Product } from "@/lib/shop";
+import { replicaFor } from "@/lib/replicas";
 
 export function ShopGrid({ products }: { products: Product[] }) {
   const [active, setActive] = useState<ClothingType | "All">("All");
@@ -42,7 +43,12 @@ export function ShopGrid({ products }: { products: Product[] }) {
         {visible.map((p) => (
           <li key={p.id}>
             <Link href={`/shop/${p.id}`} className="group block cursor-pointer">
-              <div className="aspect-[3/4] overflow-hidden rounded-xl bg-white">
+              <div className="relative aspect-[3/4] overflow-hidden rounded-xl bg-white">
+                {replicaFor(p) && (
+                  <span className="absolute left-2 top-2 z-10 rounded-full bg-ink px-2.5 py-1 text-[11px] font-medium text-bg">
+                    3D replica
+                  </span>
+                )}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={p.image}

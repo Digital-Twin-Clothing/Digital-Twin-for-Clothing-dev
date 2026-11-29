@@ -28,6 +28,8 @@ export default defineConfig({
         "src/lib/human/asset.ts",
         "src/lib/human/shape.ts",
         "src/lib/human/clothes.ts",
+        "src/lib/human/photos.ts",
+        "src/lib/replicas.ts",
         "src/app/api/measurements/route.ts",
         "src/lib/build-info.ts",
         "src/middleware.ts",

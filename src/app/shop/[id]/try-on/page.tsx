@@ -6,6 +6,7 @@ import { DEFAULT_HEIGHT_CM, getHeightCm, getMeasurements } from "@/lib/body-prof
 import { DIM_WORDS, fitOfSize, recommendSize, type Measurements, type Verdict } from "@/lib/fit";
 import { garmentColor } from "@/lib/garment";
 import { Mannequin } from "@/components/profile/Mannequin";
+import { replicaFor } from "@/lib/replicas";
 import { GARMENT_FIELDS, formatInches } from "@/components/shop/garment-format";
 
 const VERDICT: Record<Verdict, string> = {
@@ -55,6 +56,7 @@ export default async function TryOnPage({
     asked ?? (rec.kind === "recommended" ? rec.size : product.sizes[Math.floor((product.sizes.length - 1) / 2)]);
 
   const fit = fitOfSize(product, size, measurements);
+  const look = replicaFor(product);
   const color = garmentColor(product);
   const body = { heightCm, ...measurements };
 
@@ -97,7 +99,7 @@ export default async function TryOnPage({
           <div className="overflow-hidden rounded-2xl border border-line bg-card">
             <Mannequin
               body={body}
-              garment={{ type: product.type, color, spec: fit?.spec ?? {}, actual: fit?.garment }}
+              garment={{ type: product.type, color, spec: fit?.spec ?? {}, actual: fit?.garment, look }}
               alt={`${product.title} in size ${size} on a 3D body`}
               defaultBodyType={product.gender === "women" ? "female" : "male"}
             />
@@ -189,12 +191,19 @@ export default async function TryOnPage({
 
             {bodyNote && <p className="mt-4 text-sm text-mute">{bodyNote}</p>}
 
-            <p className="mt-6 text-xs leading-relaxed text-mute">
-              This is a simple {product.type.toLowerCase()} shape in the item&apos;s colour, not the exact garment.{" "}
-              {fit?.garment
-                ? "Its size, length and sleeves follow the store's measurements of the real garment."
-                : "It shows roughly how much room the size gives you."}
-            </p>
+            {look ? (
+              <p className="mt-6 text-xs leading-relaxed text-mute">
+                <span className="font-medium text-ink">3D replica.</span> Made from this item&apos;s own product photos and
+                measurements, so the colour, print and fit follow the real garment. Fabric drape is approximated.
+              </p>
+            ) : (
+              <p className="mt-6 text-xs leading-relaxed text-mute">
+                This is a simple {product.type.toLowerCase()} shape in the item&apos;s colour, not the exact garment.{" "}
+                {fit?.garment
+                  ? "Its size, length and sleeves follow the store's measurements of the real garment."
+                  : "It shows roughly how much room the size gives you."}
+              </p>
+            )}
           </div>
         </div>
       </div>

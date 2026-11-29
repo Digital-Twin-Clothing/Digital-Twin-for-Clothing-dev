@@ -15,6 +15,7 @@ import type { Spec } from "@/lib/fit";
 import type { GarmentDims } from "@/lib/garment-chart";
 import type { HumanAsset } from "./asset";
 import type { HumanShape, Sex } from "./shape";
+import type { PhotoMap } from "@/lib/replicas";
 
 export type OutfitGarment = {
   type: ClothingType;
@@ -23,6 +24,17 @@ export type OutfitGarment = {
   spec: Spec;
   /** The store's measurements of the real garment for the chosen size (inches). */
   actual?: GarmentDims;
+  /** Product photos to wrap onto the garment (a calibrated replica), already loaded. */
+  photos?: GarmentPhotos;
+};
+
+export type GarmentPhotos = {
+  front: { texture: THREE.Texture; map: PhotoMap };
+  back?: { texture: THREE.Texture; map: PhotoMap };
+  /** A fabric close-up, tiled wherever there is no photo. */
+  fabric?: { texture: THREE.Texture; repeatCm: number };
+  hood?: boolean;
+  collar?: boolean;
 };
 
 const M_PER_INCH = 0.0254;
@@ -278,6 +290,8 @@ export function buildGarmentMesh(asset: HumanAsset, shape: HumanShape, g: Outfit
   }
   // Loose fabric smooths over the body's detail instead of hugging it.
   smoothLoose(pos, src, normals, tris, offset);
+  if (g.photos?.hood) addHood(asset, shape, pos, normals, offset, parts.torso);
+  if (g.photos?.collar) addCollar(asset, shape, pos, normals, offset, parts.torso);
   // Gentle horizontal folds on loose fabric.
   addFolds(pos, normals, offset, (v) => (asset.parts[v] === parts.torso ? P.chestOff : P.hipOff));
 
@@ -289,7 +303,11 @@ export function buildGarmentMesh(asset: HumanAsset, shape: HumanShape, g: Outfit
   const group = new THREE.Group();
   group.name = "garment";
   const material = fabric(g.color);
-  group.add(meshFrom(pos, faces, material, "garment-main"));
+  if (g.photos) {
+    for (const mesh of photoMeshes(asset, shape, P, g, pos, src, faces, parts)) group.add(mesh);
+  } else {
+    group.add(meshFrom(pos, faces, material, "garment-main"));
+  }
 
   if (P.kind === "dress") group.add(skirtMesh(asset, shape, P, material));
   return group;
@@ -456,4 +474,161 @@ export function buildOutfit(asset: HumanAsset, shape: HumanShape, sex: Sex, garm
   if (under) group.add(under);
   if (garment) group.add(buildGarmentMesh(asset, shape, garment));
   return group;
+}
+
+// ---- Replicas: the product's own photos wrapped onto the garment ----
+
+/** A hood lying on the upper back: a soft bulge behind the neck. */
+function addHood(asset: HumanAsset, shape: HumanShape, pos: Float32Array, normals: Float32Array, offset: Map<number, number>, torso: number) {
+  const neckZ = shape.joint("neck")[2];
+  const peakY = shape.levels.neck - 0.035;
+  for (const v of offset.keys()) {
+    if (asset.parts[v] !== torso) continue;
+    const o = v * 3;
+    const x = pos[o], y = pos[o + 1], z = pos[o + 2];
+    const behind = Math.min(1, Math.max(0, (neckZ - z) / 0.04));
+    const bump = 0.045 * Math.exp(-(((y - peakY) / 0.075) ** 2)) * Math.exp(-((x / 0.12) ** 2)) * behind;
+    for (let c = 0; c < 3; c++) pos[o + c] += normals[o + c] * bump;
+  }
+}
+
+/** A stand-up collar: the neckline turned out and up a little. */
+function addCollar(asset: HumanAsset, shape: HumanShape, pos: Float32Array, normals: Float32Array, offset: Map<number, number>, torso: number) {
+  const from = shape.levels.neck - 0.06;
+  for (const v of offset.keys()) {
+    if (asset.parts[v] !== torso) continue;
+    const o = v * 3;
+    const t = Math.min(1, Math.max(0, (pos[o + 1] - from) / 0.06));
+    if (!t) continue;
+    for (let c = 0; c < 3; c++) pos[o + c] += normals[o + c] * 0.014 * t;
+    pos[o + 1] += 0.012 * t;
+  }
+}
+
+function photoMaterial(texture: THREE.Texture) {
+  return new THREE.MeshPhysicalMaterial({
+    map: texture,
+    color: "#ffffff",
+    roughness: 0.9,
+    metalness: 0,
+    sheen: 0.25,
+    sheenRoughness: 0.8,
+    side: THREE.DoubleSide,
+  });
+}
+
+/** A mesh of the given triangles with per-vertex texture coordinates. */
+function meshWithUV(pos: Float32Array, tris: number[], uvOf: (v: number) => [number, number], material: THREE.Material, name: string) {
+  const mesh = meshFrom(pos, tris, material, name);
+  const order: number[] = [];
+  const seen = new Set<number>();
+  for (const v of tris) if (!seen.has(v)) (seen.add(v), order.push(v)); // same order meshFrom used
+  const uv = new Float32Array(order.length * 2);
+  order.forEach((v, i) => {
+    const [u, w] = uvOf(v);
+    uv[i * 2] = u;
+    uv[i * 2 + 1] = w;
+  });
+  mesh.geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  return mesh;
+}
+
+/**
+ * Splits the garment into its front and back halves and gives each the right photo:
+ * the torso (and legs, for bottoms) are projected straight onto the photo's garment area,
+ * sleeves follow the sleeve's line in the photo. Where there is no photo, a fabric
+ * close-up is tiled, or the garment's plain colour is used.
+ */
+function photoMeshes(
+  asset: HumanAsset,
+  shape: HumanShape,
+  P: Plan,
+  g: OutfitGarment,
+  pos: Float32Array,
+  src: Float32Array,
+  faces: number[],
+  parts: ReturnType<typeof partIndex>,
+): THREE.Mesh[] {
+  const photos = g.photos!;
+  const L = shape.levels;
+  const isArm = (v: number) => (P.kind === "top" || P.kind === "set") && parts.arms.has(asset.parts[v]);
+
+  // The garment area that maps onto the photo's torso box.
+  const flat = new Set(faces.filter((v) => !isArm(v)));
+  let xmin = Infinity, xmax = -Infinity, ytop = -Infinity, yhem = Infinity;
+  for (const v of flat) {
+    const x = pos[v * 3], y = pos[v * 3 + 1];
+    ytop = Math.max(ytop, y);
+    yhem = Math.min(yhem, y);
+    const widthBand = P.kind === "bottom" || Math.abs(src[v * 3 + 1] - L.chest) < 0.03;
+    if (widthBand) {
+      xmin = Math.min(xmin, x);
+      xmax = Math.max(xmax, x);
+    }
+  }
+  if (!isFinite(xmin)) for (const v of flat) (xmin = Math.min(xmin, pos[v * 3])), (xmax = Math.max(xmax, pos[v * 3]));
+
+  const torsoUV = (v: number, map: PhotoMap, mirrored: boolean): [number, number] => {
+    const { x0, x1, y0, y1 } = map.torso;
+    const t = (pos[v * 3] - xmin) / Math.max(1e-6, xmax - xmin);
+    const k = (ytop - pos[v * 3 + 1]) / Math.max(1e-6, ytop - yhem);
+    return [mirrored ? x1 - t * (x1 - x0) : x0 + t * (x1 - x0), y0 + k * (y1 - y0)];
+  };
+
+  const sleeveUV = (v: number, map: PhotoMap, back: boolean): [number, number] => {
+    const left = parts.left.has(asset.parts[v]);
+    const S = shape.joint(left ? "l-shoulder" : "r-shoulder");
+    const Hn = shape.joint(left ? "l-hand" : "r-hand");
+    const dir = [Hn[0] - S[0], Hn[1] - S[1], Hn[2] - S[2]];
+    const len = Math.hypot(dir[0], dir[1], dir[2]) || 1;
+    for (let c = 0; c < 3; c++) dir[c] /= len;
+    const p = [src[v * 3] - S[0], src[v * 3 + 1] - S[1], src[v * 3 + 2] - S[2]];
+    const along = p[0] * dir[0] + p[1] * dir[1] + p[2] * dir[2];
+    const d = [p[0] - dir[0] * along, p[1] - dir[1] * along, p[2] - dir[2] * along];
+    let o = [dir[1], -dir[0]];
+    if (o[0] * (left ? 1 : -1) < 0) o = [-o[0], -o[1]];
+    const across = (d[0] * o[0] + d[1] * o[1]) / (Math.hypot(d[0], d[1], d[2]) || 1); // -1 inner .. 1 outer
+    // In the front photo the person's left sleeve is on the photo's right; in the back photo, on its left.
+    const sl = map.sleeves![left !== back ? 1 : 0];
+    const ax = sl.ex - sl.sx, ay = sl.ey - sl.sy;
+    let px = -ay, py = ax;
+    const pl = Math.hypot(px, py) || 1;
+    px /= pl;
+    py /= pl;
+    if (px * (sl.sx - 0.5) < 0) (px = -px), (py = -py);
+    const t = Math.min(1, Math.max(0, along / Math.max(P.sleeve ?? 0.1, 0.05)));
+    return [sl.sx + t * ax + across * sl.half * px, sl.sy + t * ay + across * sl.half * py];
+  };
+
+  const front: number[] = [];
+  const back: number[] = [];
+  for (let i = 0; i < faces.length; i += 3) {
+    const [a, b, c] = [faces[i] * 3, faces[i + 1] * 3, faces[i + 2] * 3];
+    const ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1];
+    const vx = pos[c] - pos[a], vy = pos[c + 1] - pos[a + 1];
+    const nz = ux * vy - uy * vx;
+    (nz >= 0 ? front : back).push(faces[i], faces[i + 1], faces[i + 2]);
+  }
+
+  const meshes: THREE.Mesh[] = [];
+  const side = (tris: number[], photo: { texture: THREE.Texture; map: PhotoMap } | undefined, isBack: boolean, name: string) => {
+    if (!tris.length) return;
+    if (photo) {
+      const uv = (v: number): [number, number] => {
+        const [u, y] = isArm(v) && photo.map.sleeves ? sleeveUV(v, photo.map, isBack) : torsoUV(v, photo.map, isBack);
+        return [u, 1 - y];
+      };
+      meshes.push(meshWithUV(pos, tris, uv, photoMaterial(photo.texture), name));
+    } else if (photos.fabric) {
+      const rep = photos.fabric.repeatCm / 100;
+      photos.fabric.texture.wrapS = photos.fabric.texture.wrapT = THREE.RepeatWrapping;
+      const uv = (v: number): [number, number] => [pos[v * 3] / rep, pos[v * 3 + 1] / rep];
+      meshes.push(meshWithUV(pos, tris, uv, photoMaterial(photos.fabric.texture), name));
+    } else {
+      meshes.push(meshFrom(pos, tris, fabric(g.color), name));
+    }
+  };
+  side(front, photos.front, false, "garment-front");
+  side(back, photos.back, true, "garment-back");
+  return meshes;
 }

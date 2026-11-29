@@ -9,6 +9,7 @@ import * as THREE from "three";
 import type { ClothingType } from "@/lib/shop";
 import type { Spec } from "@/lib/fit";
 import type { GarmentDims } from "@/lib/garment-chart";
+import type { ReplicaLook } from "@/lib/replicas";
 import { DEPTH, lathe, placeArm, radiusAt, type BodyLayout, type Profile } from "@/lib/mannequin";
 
 const CM_PER_INCH = 2.54;
@@ -48,6 +49,8 @@ export type GarmentInput = {
   spec: Spec;
   /** The garment's own measurements for the chosen size, when the store published them. Used as-is, no ease added. */
   actual?: GarmentDims;
+  /** Product photos for a calibrated 3D replica (used by the realistic body only). */
+  look?: ReplicaLook | null;
 };
 
 const M_PER_INCH = 0.0254;

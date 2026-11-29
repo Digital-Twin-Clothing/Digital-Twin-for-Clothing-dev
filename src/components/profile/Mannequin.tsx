@@ -40,15 +40,24 @@ export function Mannequin({
         const { GLTFExporter } = await import("three/examples/jsm/exporters/GLTFExporter.js");
         let scene: InstanceType<typeof THREE.Group>;
         try {
-          const [{ loadHumanAsset }, { shapeHuman }, { buildOutfit }] = await Promise.all([
+          const [{ loadHumanAsset }, { shapeHuman }, { buildOutfit }, { loadReplicaPhotos }] = await Promise.all([
             import("@/lib/human/asset"),
             import("@/lib/human/shape"),
             import("@/lib/human/clothes"),
+            import("@/lib/human/photos"),
           ]);
-          const asset = await loadHumanAsset();
+          const [asset, photos] = await Promise.all([
+            loadHumanAsset(),
+            g?.look
+              ? loadReplicaPhotos(g.look).catch((error) => {
+                  console.error("Product photos unavailable, using the plain colour:", error);
+                  return undefined;
+                })
+              : Promise.resolve(undefined),
+          ]);
           const sex = b.bodyType ?? fallbackSex;
           const shape = shapeHuman(asset, { sex, heightCm: b.heightCm, chestCm: b.chestCm, waistCm: b.waistCm, hipCm: b.hipCm });
-          scene = buildOutfit(asset, shape, sex, g ?? undefined);
+          scene = buildOutfit(asset, shape, sex, g ? { ...g, photos } : undefined);
         } catch (error) {
           console.error("Realistic body unavailable, using the simple mannequin:", error);
           const [{ buildMannequin, bodyLayout }, { buildGarment }] = await Promise.all([
