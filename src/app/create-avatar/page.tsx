@@ -8,47 +8,90 @@ import { MAX_HEIGHT_CM, MIN_HEIGHT_CM, toCm } from "@/lib/height";
 
 type PhotoSlot = "front" | "back" | "left" | "right";
 
-interface UploadedPhotos {
-  front: File | null;
-  back: File | null;
-  left: File | null;
-  right: File | null;
-}
+const SLOTS: PhotoSlot[] = ["front", "back", "left", "right"];
 
 const PHOTO_LABELS: Record<PhotoSlot, string> = {
-  front: "Front View",
-  back: "Back View",
-  left: "Left Side",
-  right: "Right Side",
+  front: "Front",
+  back: "Back",
+  left: "Left side",
+  right: "Right side",
 };
 
 const PHOTO_INSTRUCTIONS: Record<PhotoSlot, string> = {
-  front: "Face the camera directly, arms at your sides",
-  back: "Turn around, arms at your sides",
-  left: "Turn to your left side, arms at your sides",
-  right: "Turn to your right side, arms at your sides",
+  front: "Face the camera",
+  back: "Turn your back to the camera",
+  left: "Turn so your left side faces the camera",
+  right: "Turn so your right side faces the camera",
 };
+
+const ACCEPTED = ["image/jpeg", "image/png", "image/webp"];
+const MAX_BYTES = 10 * 1024 * 1024;
+
+const TIPS: [string, string][] = [
+  ["Fitted clothes", "Leggings and a fitted top, or similar, so your shape is clear."],
+  ["Plain wall, good light", "Stand in front of a plain background, facing the light."],
+  ["Your whole body", "Head to toe in the frame, with a little space around you."],
+  ["Arms slightly out", "Keep a hand's width between your arms and your body."],
+  ["Camera at chest height", "About 2–3 metres away. A friend or a timer helps."],
+];
+
+/** A simple outline of the pose for each photo. */
+function PoseFigure({ view, className }: { view: PhotoSlot; className?: string }) {
+  const side = view === "left" || view === "right";
+  const flip = view === "right" ? "scale(-1,1) translate(-60,0)" : undefined;
+  return (
+    <svg
+      viewBox="0 0 60 120"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <g transform={flip}>
+        {side ? (
+          <>
+            <circle cx="31" cy="13" r="7" />
+            <path d="M37.5 13.5l2 1.5-2 .8" />
+            <path d="M29 20v4M24 27c0-2 2-3 5-3h4c3 0 4 2 4 5l-1 14c0 4-1 7-1 10l1 6" />
+            <path d="M24 27l-1 16c0 4 0 7 2 10l2 6" />
+            <path d="M27 59l-1 26 1 27M35 59l-1 26 1 27M27 112h7M34 112h-7" />
+            <path d="M30 28l-1 18 2 14" />
+          </>
+        ) : (
+          <>
+            <circle cx="30" cy="13" r="7" />
+            <path d="M30 20v4" />
+            <path d="M18 27c3-2 7-3 12-3s9 1 12 3l-2 18 2 15H18l2-15z" />
+            <path d="M18 27l-7 30M42 27l7 30" />
+            <path d="M23 60l-2 26 1 27M37 60l2 26-1 27" />
+            {view === "back" && <path d="M30 28v28" strokeDasharray="2 3" />}
+          </>
+        )}
+      </g>
+    </svg>
+  );
+}
 
 export default function CreateAvatarPage() {
   const router = useRouter();
   const { isAuthenticated, isLoading } = useAuth();
-  const [photos, setPhotos] = useState<UploadedPhotos>({
-    front: null,
-    back: null,
-    left: null,
-    right: null,
-  });
+  const [photos, setPhotos] = useState<Record<PhotoSlot, File | null>>({ front: null, back: null, left: null, right: null });
   const [previews, setPreviews] = useState<Record<PhotoSlot, string | null>>({
     front: null,
     back: null,
     left: null,
     right: null,
   });
+  const [dragOver, setDragOver] = useState<PhotoSlot | null>(null);
   const [heightUnit, setHeightUnit] = useState<"cm" | "ftin">("cm");
   const [heightCmText, setHeightCmText] = useState("");
   const [heightFt, setHeightFt] = useState("");
   const [heightIn, setHeightIn] = useState("");
-  const [uploading, setUploading] = useState(false);
+  const [uploading, setUploading] = useState<number | null>(null); // which photo (1-4) is uploading
+  const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
 
   // Redirect to login if not authenticated
@@ -59,27 +102,18 @@ export default function CreateAvatarPage() {
 
   const handleFileChange = (slot: PhotoSlot, file: File | null) => {
     if (!file) return;
-
-    // Validate file type
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-      alert("Please upload a JPG, PNG or WebP image");
+    if (!ACCEPTED.includes(file.type)) {
+      setError("Please upload a JPG, PNG or WebP image");
       return;
     }
-
-    // Validate file size (max 10MB)
-    if (file.size > 10 * 1024 * 1024) {
-      alert("Image size must be less than 10MB");
+    if (file.size > MAX_BYTES) {
+      setError("Image size must be less than 10MB");
       return;
     }
-
-    // Update photo
+    setError(null);
     setPhotos((prev) => ({ ...prev, [slot]: file }));
-
-    // Create preview
     const reader = new FileReader();
-    reader.onloadend = () => {
-      setPreviews((prev) => ({ ...prev, [slot]: reader.result as string }));
-    };
+    reader.onloadend = () => setPreviews((prev) => ({ ...prev, [slot]: reader.result as string }));
     reader.readAsDataURL(file);
   };
 
@@ -88,29 +122,26 @@ export default function CreateAvatarPage() {
     setPreviews((prev) => ({ ...prev, [slot]: null }));
   };
 
-  const allPhotosUploaded = Object.values(photos).every((photo) => photo !== null);
+  const added = SLOTS.filter((s) => photos[s]).length;
   const heightCm =
     heightUnit === "cm"
       ? toCm({ unit: "cm", cm: heightCmText })
       : toCm({ unit: "ftin", ft: heightFt, inch: heightIn });
-  const readyToSubmit = allPhotosUploaded && heightCm !== null;
+  const readyToSubmit = added === 4 && heightCm !== null;
+
+  const missing = [
+    heightCm === null ? "your height" : null,
+    added < 4 ? `${4 - added} more photo${4 - added === 1 ? "" : "s"}` : null,
+  ].filter(Boolean);
 
   const handleSubmit = async () => {
-    if (!allPhotosUploaded) {
-      alert("Please upload all 4 photos");
-      return;
-    }
-    if (heightCm === null) {
-      alert(`Please enter your height (${MIN_HEIGHT_CM}-${MAX_HEIGHT_CM} cm)`);
-      return;
-    }
-
-    setUploading(true);
-
+    if (!readyToSubmit || heightCm === null) return;
+    setError(null);
     try {
       const batch = crypto.randomUUID();
-      for (const [slot, file] of Object.entries(photos)) {
-        if (!file) continue;
+      for (const [i, slot] of SLOTS.entries()) {
+        const file = photos[slot]!;
+        setUploading(i + 1);
         const formData = new FormData();
         formData.append("slot", slot);
         formData.append("batch", batch);
@@ -119,78 +150,42 @@ export default function CreateAvatarPage() {
         const res = await fetch("/api/avatar-photos", { method: "POST", body: formData });
         if (!res.ok) {
           const data = await res.json().catch(() => ({}));
-          alert(data.error || `Upload of ${PHOTO_LABELS[slot as PhotoSlot]} failed. Please try again.`);
-          setUploading(false);
+          setError(data.error || `Upload of the ${PHOTO_LABELS[slot].toLowerCase()} photo failed. Please try again.`);
+          setUploading(null);
           return;
         }
       }
     } catch {
-      alert("Upload failed. Please check your connection and try again.");
-      setUploading(false);
+      setError("Upload failed. Please check your connection and try again.");
+      setUploading(null);
       return;
     }
-
-    setUploading(false);
+    setUploading(null);
     setSuccess(true);
   };
 
   if (success) {
     return (
-      <div className="min-h-screen bg-bg flex items-center justify-center px-4">
-        <div className="max-w-md w-full text-center">
-          <div className="mb-8">
-            <div className="w-20 h-20 bg-ink rounded-full mx-auto flex items-center justify-center mb-6">
-              <svg
-                className="w-10 h-10 text-bg"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M5 13l4 4L19 7"
-                />
-              </svg>
-            </div>
-            <h1 className="text-3xl font-serif text-ink mb-3">
-              Photos uploaded successfully!
-            </h1>
-            <p className="text-mute">
-              Your digital twin is being created. This may take a few moments.
-            </p>
+      <div className="flex min-h-screen items-center justify-center bg-bg px-4">
+        <div className="w-full max-w-md text-center">
+          <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-full bg-ink">
+            <svg className="h-8 w-8 text-bg" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden>
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+            </svg>
           </div>
-
-          <div className="bg-card border border-line rounded-2xl p-8">
-            <h2 className="text-lg font-serif text-ink mb-4">Next Steps</h2>
-            <div className="space-y-3 text-left text-sm text-mute">
-              <div className="flex gap-3">
-                <span className="text-ink font-mono">1.</span>
-                <span>We'll process your photos to create your 3D avatar</span>
-              </div>
-              <div className="flex gap-3">
-                <span className="text-ink font-mono">2.</span>
-                <span>You'll receive an email when your avatar is ready</span>
-              </div>
-              <div className="flex gap-3">
-                <span className="text-ink font-mono">3.</span>
-                <span>Start trying on garments with accurate fit predictions</span>
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-8 space-y-3">
-            <Link
-              href="/dashboard"
-              className="btn btn-primary w-full flex justify-center items-center"
-            >
-              <span className="lbl" data-t="Go to Dashboard">
-                <span>Go to Dashboard</span>
+          <h1 className="mb-3 font-serif text-3xl text-ink">Photos uploaded successfully!</h1>
+          <p className="mb-8 text-mute">
+            Your photos and height are saved to your profile, where you can see your 3D body. You can replace the photos
+            any time.
+          </p>
+          <div className="flex flex-col gap-3">
+            <Link href="/profile" className="btn btn-primary flex w-full items-center justify-center">
+              <span className="lbl" data-t="Go to your profile">
+                <span>Go to your profile</span>
               </span>
             </Link>
-            <Link href="/" className="block text-sm text-mute hover:text-ink transition-colors">
-              ← Back to home
+            <Link href="/shop" className="text-sm text-mute transition-colors hover:text-ink">
+              Try on clothes in the shop →
             </Link>
           </div>
         </div>
@@ -198,218 +193,244 @@ export default function CreateAvatarPage() {
     );
   }
 
-  return (
-    <div className="min-h-screen bg-bg py-12 px-4">
-      <div className="max-w-5xl mx-auto">
-        {/* Header */}
-        <div className="mb-12">
-          <Link
-            href="/"
-            className="inline-flex items-center text-sm text-mute hover:text-ink transition-colors mb-8"
-          >
-            ← Back to home
-          </Link>
-          <h1 className="text-4xl font-serif text-ink mb-3">Create Your Avatar</h1>
-          <p className="text-mute">
-            Upload 4 photos to create your digital twin. Make sure you're wearing fitted
-            clothing and standing in good lighting.
-          </p>
-        </div>
+  const input = "rounded-lg border border-line bg-bg px-3 py-2 text-ink focus:outline-none focus:ring-2 focus:ring-ink";
 
-        {/* Height: the 3D model scales your avatar to this */}
-        <div className="bg-card border border-line rounded-2xl p-6 mb-6">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <h3 className="text-lg font-serif text-ink mb-1">Your height</h3>
-              <p className="text-xs text-mute">
-                We scale your avatar to your real height so clothes fit correctly.
+  return (
+    <div className="min-h-screen bg-bg px-4 py-12">
+      <div className="mx-auto max-w-6xl">
+        <Link href="/" className="mb-8 inline-flex items-center text-sm text-mute transition-colors hover:text-ink">
+          ← Back to home
+        </Link>
+        <h1 className="mb-2 font-serif text-4xl text-ink">Create your avatar</h1>
+        <p className="mb-10 max-w-2xl text-mute">
+          Four photos and your height are all we need to build a 3D body that matches yours, so you can see how clothes
+          fit before you buy.
+        </p>
+
+        <div className="grid gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,8fr)]">
+          {/* How to take the photos */}
+          <aside className="lg:sticky lg:top-24 lg:self-start">
+            <div className="rounded-2xl border border-line bg-card p-6">
+              <h2 className="mb-5 font-serif text-xl text-ink">How to take your photos</h2>
+              <div className="mb-6 flex items-end justify-center gap-6 rounded-xl bg-bg py-5 text-ink">
+                <PoseFigure view="front" className="h-32 w-16" />
+                <PoseFigure view="left" className="h-32 w-16 text-mute" />
+              </div>
+              <ol className="space-y-4">
+                {TIPS.map(([title, detail], i) => (
+                  <li key={title} className="flex gap-3">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-line text-xs text-ink">
+                      {i + 1}
+                    </span>
+                    <div>
+                      <p className="text-sm font-medium text-ink">{title}</p>
+                      <p className="text-sm text-mute">{detail}</p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+              <p className="mt-6 border-t border-line pt-4 text-xs text-mute">
+                Your photos are private: only you can see them, and you can replace them any time.
               </p>
             </div>
-            <div className="flex items-center gap-3">
-              {heightUnit === "cm" ? (
-                <label className="flex items-center gap-2 text-sm text-ink">
-                  <span className="sr-only">Height in centimetres</span>
-                  <input
-                    type="number"
-                    inputMode="decimal"
-                    min={MIN_HEIGHT_CM}
-                    max={MAX_HEIGHT_CM}
-                    step="0.1"
-                    value={heightCmText}
-                    onChange={(e) => setHeightCmText(e.target.value)}
-                    placeholder="175"
-                    aria-label="Height in centimetres"
-                    className="w-24 px-3 py-2 bg-bg border border-line rounded-lg text-ink focus:outline-none focus:ring-2 focus:ring-ink"
-                  />
-                  cm
-                </label>
-              ) : (
-                <div className="flex items-center gap-2 text-sm text-ink">
-                  <input
-                    type="number"
-                    inputMode="numeric"
-                    min={3}
-                    max={8}
-                    value={heightFt}
-                    onChange={(e) => setHeightFt(e.target.value)}
-                    placeholder="5"
-                    aria-label="Height, feet"
-                    className="w-16 px-3 py-2 bg-bg border border-line rounded-lg text-ink focus:outline-none focus:ring-2 focus:ring-ink"
-                  />
-                  ft
-                  <input
-                    type="number"
-                    inputMode="decimal"
-                    min={0}
-                    max={11.9}
-                    step="0.1"
-                    value={heightIn}
-                    onChange={(e) => setHeightIn(e.target.value)}
-                    placeholder="9"
-                    aria-label="Height, inches"
-                    className="w-16 px-3 py-2 bg-bg border border-line rounded-lg text-ink focus:outline-none focus:ring-2 focus:ring-ink"
-                  />
-                  in
+          </aside>
+
+          {/* The form */}
+          <div className="space-y-6">
+            <section className="rounded-2xl border border-line bg-card p-6">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <h2 className="font-serif text-xl text-ink">Your height</h2>
+                  <p className="text-sm text-mute">Your 3D body is scaled to it, so clothes fit as they would on you.</p>
                 </div>
-              )}
+                <div className="flex items-center gap-3">
+                  {heightUnit === "cm" ? (
+                    <label className="flex items-center gap-2 text-sm text-ink">
+                      <input
+                        type="number"
+                        inputMode="decimal"
+                        min={MIN_HEIGHT_CM}
+                        max={MAX_HEIGHT_CM}
+                        step="0.1"
+                        value={heightCmText}
+                        onChange={(e) => setHeightCmText(e.target.value)}
+                        placeholder="175"
+                        aria-label="Height in centimetres"
+                        className={`w-24 ${input}`}
+                      />
+                      cm
+                    </label>
+                  ) : (
+                    <div className="flex items-center gap-2 text-sm text-ink">
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        min={3}
+                        max={8}
+                        value={heightFt}
+                        onChange={(e) => setHeightFt(e.target.value)}
+                        placeholder="5"
+                        aria-label="Height, feet"
+                        className={`w-16 ${input}`}
+                      />
+                      ft
+                      <input
+                        type="number"
+                        inputMode="decimal"
+                        min={0}
+                        max={11.9}
+                        step="0.1"
+                        value={heightIn}
+                        onChange={(e) => setHeightIn(e.target.value)}
+                        placeholder="9"
+                        aria-label="Height, inches"
+                        className={`w-16 ${input}`}
+                      />
+                      in
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setHeightUnit(heightUnit === "cm" ? "ftin" : "cm")}
+                    className="text-sm text-mute underline underline-offset-4 hover:text-ink"
+                  >
+                    {heightUnit === "cm" ? "Use ft / in" : "Use cm"}
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            <section className="rounded-2xl border border-line bg-card p-6">
+              <div className="mb-5 flex items-baseline justify-between gap-4">
+                <h2 className="font-serif text-xl text-ink">Your photos</h2>
+                <p className="text-sm text-mute" aria-live="polite">
+                  {added} of 4 added
+                </p>
+              </div>
+              <ul className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+                {SLOTS.map((slot) => {
+                  const preview = previews[slot];
+                  return (
+                    <li key={slot}>
+                      <div
+                        onDragOver={(e) => {
+                          e.preventDefault();
+                          setDragOver(slot);
+                        }}
+                        onDragLeave={() => setDragOver(null)}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          setDragOver(null);
+                          handleFileChange(slot, e.dataTransfer.files?.[0] ?? null);
+                        }}
+                        className={
+                          "group relative aspect-[3/4] overflow-hidden rounded-xl border-2 transition-colors " +
+                          (preview
+                            ? "border-transparent"
+                            : dragOver === slot
+                              ? "border-ink bg-bg"
+                              : "border-dashed border-line bg-bg hover:border-ink")
+                        }
+                      >
+                        {preview ? (
+                          <>
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={preview}
+                              alt={`${PHOTO_LABELS[slot]} preview`}
+                              className="h-full w-full object-cover"
+                            />
+                            <span
+                              className="absolute left-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-ink text-bg"
+                              aria-hidden
+                            >
+                              <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
+                              </svg>
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => handleRemovePhoto(slot)}
+                              aria-label="Remove photo"
+                              className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-bg/90 text-ink shadow-sm hover:bg-bg"
+                            >
+                              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden>
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                              </svg>
+                            </button>
+                            <label className="absolute inset-x-2 bottom-2 cursor-pointer rounded-lg bg-bg/90 py-1.5 text-center text-xs font-medium text-ink opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
+                              Replace
+                              <input
+                                type="file"
+                                accept={ACCEPTED.join(",")}
+                                className="sr-only"
+                                aria-label={`Replace ${PHOTO_LABELS[slot].toLowerCase()} photo`}
+                                onChange={(e) => handleFileChange(slot, e.target.files?.[0] ?? null)}
+                              />
+                            </label>
+                          </>
+                        ) : (
+                          <label className="flex h-full cursor-pointer flex-col items-center justify-center px-2 text-center">
+                            <input
+                              type="file"
+                              accept={ACCEPTED.join(",")}
+                              className="sr-only"
+                              aria-label={`Upload ${PHOTO_LABELS[slot].toLowerCase()} photo`}
+                              onChange={(e) => handleFileChange(slot, e.target.files?.[0] ?? null)}
+                            />
+                            <PoseFigure
+                              view={slot}
+                              className="mb-3 h-20 w-10 text-line transition-colors group-hover:text-mute"
+                            />
+                            <span className="text-sm font-medium text-ink">Add photo</span>
+                            <span className="mt-0.5 text-xs text-mute">or drop it here</span>
+                          </label>
+                        )}
+                      </div>
+                      <p className="mt-2 text-sm font-medium text-ink">{PHOTO_LABELS[slot]}</p>
+                      <p className="text-xs text-mute">{PHOTO_INSTRUCTIONS[slot]}</p>
+                    </li>
+                  );
+                })}
+              </ul>
+              <p className="mt-4 text-xs text-mute">JPG, PNG or WebP, up to 10 MB each.</p>
+            </section>
+
+            {error && (
+              <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+                {error}
+              </p>
+            )}
+
+            <div className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-line bg-card p-6 sm:flex-row sm:items-center">
+              <div className="text-sm" aria-live="polite">
+                {uploading !== null ? (
+                  <div className="w-56">
+                    <p className="mb-2 text-ink">Uploading {uploading} of 4…</p>
+                    <div className="h-1.5 overflow-hidden rounded-full bg-line">
+                      <div className="h-full bg-ink transition-all" style={{ width: `${(uploading / 4) * 100}%` }} />
+                    </div>
+                  </div>
+                ) : readyToSubmit ? (
+                  <p className="text-ink">All set. Your photos are ready to upload.</p>
+                ) : (
+                  <p className="text-mute">Still needed: {missing.join(" and ")}.</p>
+                )}
+              </div>
               <button
-                type="button"
-                onClick={() => setHeightUnit(heightUnit === "cm" ? "ftin" : "cm")}
-                className="text-sm text-mute underline underline-offset-4 hover:text-ink"
+                onClick={handleSubmit}
+                disabled={!readyToSubmit || uploading !== null}
+                className={`btn btn-primary ${!readyToSubmit || uploading !== null ? "cursor-not-allowed opacity-50" : ""}`}
               >
-                {heightUnit === "cm" ? "Use ft / in" : "Use cm"}
+                <span className="lbl" data-t="Create my avatar">
+                  <span>Create my avatar</span>
+                </span>
+                <span className="arrow" aria-hidden="true">
+                  →
+                </span>
               </button>
             </div>
           </div>
-        </div>
-
-        {/* Photo Upload Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
-          {(["front", "back", "left", "right"] as PhotoSlot[]).map((slot) => (
-            <div
-              key={slot}
-              className="bg-card border border-line rounded-2xl p-6 transition-all hover:border-ink"
-            >
-              <div className="flex items-start justify-between mb-4">
-                <div>
-                  <h3 className="text-lg font-serif text-ink mb-1">
-                    {PHOTO_LABELS[slot]}
-                  </h3>
-                  <p className="text-xs text-mute">{PHOTO_INSTRUCTIONS[slot]}</p>
-                </div>
-                {photos[slot] && (
-                  <button
-                    onClick={() => handleRemovePhoto(slot)}
-                    className="text-mute hover:text-ink transition-colors"
-                    aria-label="Remove photo"
-                  >
-                    <svg
-                      className="w-5 h-5"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M6 18L18 6M6 6l12 12"
-                      />
-                    </svg>
-                  </button>
-                )}
-              </div>
-
-              {/* Preview or Upload Area */}
-              <div className="relative">
-                {previews[slot] ? (
-                  <div className="aspect-[3/4] rounded-lg overflow-hidden bg-bg">
-                    <img
-                      src={previews[slot]!}
-                      alt={`${PHOTO_LABELS[slot]} preview`}
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                ) : (
-                  <label className="aspect-[3/4] rounded-lg border-2 border-dashed border-line bg-bg flex flex-col items-center justify-center cursor-pointer hover:border-ink transition-colors">
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        if (file) handleFileChange(slot, file);
-                      }}
-                    />
-                    <svg
-                      className="w-12 h-12 text-mute mb-3"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={1.5}
-                        d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
-                      />
-                    </svg>
-                    <span className="text-sm text-ink font-medium">Click to upload</span>
-                    <span className="text-xs text-mute mt-1">PNG, JPG up to 10MB</span>
-                  </label>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {/* Tips */}
-        <div className="bg-card border border-line rounded-2xl p-6 mb-8">
-          <h3 className="text-lg font-serif text-ink mb-4">Tips for best results</h3>
-          <ul className="space-y-2 text-sm text-mute">
-            <li className="flex gap-2">
-              <span className="text-ink">•</span>
-              <span>Wear fitted clothing that shows your body shape clearly</span>
-            </li>
-            <li className="flex gap-2">
-              <span className="text-ink">•</span>
-              <span>Stand in a well-lit area with a plain background</span>
-            </li>
-            <li className="flex gap-2">
-              <span className="text-ink">•</span>
-              <span>Keep your arms slightly away from your body</span>
-            </li>
-            <li className="flex gap-2">
-              <span className="text-ink">•</span>
-              <span>Make sure your full body is visible from head to toe</span>
-            </li>
-          </ul>
-        </div>
-
-        {/* Submit Button */}
-        <div className="flex justify-center">
-          <button
-            onClick={handleSubmit}
-            disabled={!readyToSubmit || uploading}
-            className={`btn btn-primary ${
-              !readyToSubmit || uploading ? "opacity-50 cursor-not-allowed" : ""
-            }`}
-          >
-            {uploading ? (
-              <span className="lbl" data-t="Processing...">
-                <span>Processing...</span>
-              </span>
-            ) : (
-              <span className="lbl" data-t="Create My Avatar">
-                <span>Create My Avatar</span>
-              </span>
-            )}
-            {!uploading && (
-              <span className="arrow" aria-hidden="true">
-                →
-              </span>
-            )}
-          </button>
         </div>
       </div>
     </div>

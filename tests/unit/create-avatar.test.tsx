@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 // S1-UT-10 to S1-UT-12: CreateAvatarPage (src/app/create-avatar/page.tsx)
 // Test doubles: authStateStub replaces useAuth(), routerPushSpy replaces useRouter().push,
-// alertSpy replaces window.alert, next/link is a plain <a>. FileReader is the real jsdom one.
+// next/link is a plain <a>. FileReader is the real jsdom one. Errors are shown on the page
+// (role="alert"); alertSpy checks that no browser pop-up is used.
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import React from "react";
@@ -29,8 +30,27 @@ function slotInputs(container: HTMLElement) {
   return Array.from(container.querySelectorAll<HTMLInputElement>('input[type="file"]'));
 }
 
+const SLOTS = [
+  ["front", "Front"],
+  ["back", "Back"],
+  ["left side", "Left side"],
+  ["right side", "Right side"],
+] as const;
+
+/** The upload input for an empty slot, by its label. */
+function uploadInput(slot: string) {
+  return screen.getByLabelText(`Upload ${slot} photo`) as HTMLInputElement;
+}
+
+async function addAllPhotos() {
+  for (const [slot, label] of SLOTS) {
+    fireEvent.change(uploadInput(slot), { target: { files: [photo(`${slot}.jpg`)] } });
+    await screen.findByAltText(`${label} preview`);
+  }
+}
+
 function createButton() {
-  return screen.getByRole("button", { name: /Create My Avatar/ });
+  return screen.getByRole("button", { name: /Create my avatar/i });
 }
 
 let alertSpy: ReturnType<typeof vi.fn>;
@@ -61,54 +81,64 @@ describe("CreateAvatarPage", () => {
     authStateStub.isLoading = true; // still loading: no redirect yet
     render(<CreateAvatarPage />);
     expect(routerPushSpy).toHaveBeenCalledTimes(1);
-    expect(screen.getByText("Create Your Avatar")).toBeTruthy();
+    expect(screen.getByText("Create your avatar")).toBeTruthy();
   });
 
-  it("S1-UT-11 (a) file type: branch !file.type.startsWith('image/') is true for a PDF", () => {
+  it("S1-UT-11 (a) file type: a PDF (or HEIC) is refused with a message on the page", () => {
+    render(<CreateAvatarPage />);
+    fireEvent.change(uploadInput("front"), { target: { files: [photo("front.pdf", "application/pdf")] } });
+    expect(screen.getByRole("alert").textContent).toBe("Please upload a JPG, PNG or WebP image");
+    expect(screen.queryByAltText("Front preview")).toBeNull();
+    fireEvent.change(uploadInput("front"), { target: { files: [photo("front.heic", "image/heic")] } });
+    expect(screen.getByRole("alert").textContent).toBe("Please upload a JPG, PNG or WebP image");
+    expect(alertSpy).not.toHaveBeenCalled();
+  });
+
+  it("only offers the formats the server accepts in the file picker", () => {
     const { container } = render(<CreateAvatarPage />);
-    fireEvent.change(slotInputs(container)[0], { target: { files: [photo("front.pdf", "application/pdf")] } });
-    expect(alertSpy).toHaveBeenCalledWith("Please upload a JPG, PNG or WebP image");
-    expect(screen.queryByAltText("Front View preview")).toBeNull();
+    for (const input of slotInputs(container)) expect(input.accept).toBe("image/jpeg,image/png,image/webp");
   });
 
   it("S1-UT-11 (b, c) file size boundaries: exactly 10 MB accepted, 10 MB + 1 byte rejected", async () => {
-    const { container } = render(<CreateAvatarPage />);
-    fireEvent.change(slotInputs(container)[0], { target: { files: [photo("front.jpg", "image/jpeg", TEN_MB)] } });
-    expect(await screen.findByAltText("Front View preview")).toBeTruthy();
-    expect(alertSpy).not.toHaveBeenCalled();
+    render(<CreateAvatarPage />);
+    fireEvent.change(uploadInput("front"), { target: { files: [photo("front.jpg", "image/jpeg", TEN_MB)] } });
+    expect(await screen.findByAltText("Front preview")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
 
-    // the front slot now shows a preview, so the first remaining input is the back slot
-    fireEvent.change(slotInputs(container)[0], { target: { files: [photo("back.jpg", "image/jpeg", TEN_MB + 1)] } });
-    expect(alertSpy).toHaveBeenCalledWith("Image size must be less than 10MB");
-    expect(screen.queryByAltText("Back View preview")).toBeNull();
+    fireEvent.change(uploadInput("back"), { target: { files: [photo("back.jpg", "image/jpeg", TEN_MB + 1)] } });
+    expect(screen.getByRole("alert").textContent).toBe("Image size must be less than 10MB");
+    expect(screen.queryByAltText("Back preview")).toBeNull();
   });
 
   it("S1-UT-12 (a) replace a photo: Remove photo empties the slot so a new file can be chosen", async () => {
     const { container } = render(<CreateAvatarPage />);
-    fireEvent.change(slotInputs(container)[0], { target: { files: [photo("front.jpg")] } });
-    await screen.findByAltText("Front View preview");
+    fireEvent.change(uploadInput("front"), { target: { files: [photo("front.jpg")] } });
+    await screen.findByAltText("Front preview");
+    expect(screen.getByText("1 of 4 added")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Remove photo" }));
-    expect(screen.queryByAltText("Front View preview")).toBeNull();
+    expect(screen.queryByAltText("Front preview")).toBeNull();
+    expect(uploadInput("front")).toBeTruthy();
     expect(slotInputs(container)).toHaveLength(4);
   });
 
   it("S1-UT-12 (b, c) submit: disabled with 3 photos, uploads with all 4", async () => {
-    const { container } = render(<CreateAvatarPage />);
-    for (const [i, name] of ["Front View", "Back View", "Left Side"].entries()) {
-      fireEvent.change(slotInputs(container)[0], { target: { files: [photo(`p${i}.jpg`)] } });
-      await screen.findByAltText(`${name} preview`);
+    render(<CreateAvatarPage />);
+    for (const [slot, label] of SLOTS.slice(0, 3)) {
+      fireEvent.change(uploadInput(slot), { target: { files: [photo(`${slot}.jpg`)] } });
+      await screen.findByAltText(`${label} preview`);
     }
     expect((createButton() as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText("Still needed: your height and 1 more photo.")).toBeTruthy();
 
-    fireEvent.change(slotInputs(container)[0], { target: { files: [photo("right.jpg")] } });
-    await screen.findByAltText("Right Side preview");
+    fireEvent.change(uploadInput("right side"), { target: { files: [photo("right.jpg")] } });
+    await screen.findByAltText("Right side preview");
     // all 4 photos are in, but the height is still missing
     expect((createButton() as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(screen.getByLabelText("Height in centimetres"), { target: { value: "175" } });
     expect((createButton() as HTMLButtonElement).disabled).toBe(false);
 
     fireEvent.click(createButton());
-    expect(await screen.findByText("Processing...")).toBeTruthy();
+    expect(await screen.findByText(/Uploading \d of 4…/)).toBeTruthy();
     expect(await screen.findByText("Photos uploaded successfully!", {}, { timeout: 4000 })).toBeTruthy();
     expect(alertSpy).not.toHaveBeenCalled();
 
@@ -121,11 +151,8 @@ describe("CreateAvatarPage", () => {
   });
 
   it("S2-HT-01 height in feet and inches is converted to centimetres", async () => {
-    const { container } = render(<CreateAvatarPage />);
-    for (const [i, name] of ["Front View", "Back View", "Left Side", "Right Side"].entries()) {
-      fireEvent.change(slotInputs(container)[0], { target: { files: [photo(`p${i}.jpg`)] } });
-      await screen.findByAltText(`${name} preview`);
-    }
+    render(<CreateAvatarPage />);
+    await addAllPhotos();
     fireEvent.click(screen.getByRole("button", { name: "Use ft / in" }));
     fireEvent.change(screen.getByLabelText("Height, feet"), { target: { value: "5" } });
     fireEvent.change(screen.getByLabelText("Height, inches"), { target: { value: "9" } });
@@ -135,11 +162,8 @@ describe("CreateAvatarPage", () => {
   });
 
   it("S2-HT-02 an impossible height keeps the button disabled", async () => {
-    const { container } = render(<CreateAvatarPage />);
-    for (const [i, name] of ["Front View", "Back View", "Left Side", "Right Side"].entries()) {
-      fireEvent.change(slotInputs(container)[0], { target: { files: [photo(`p${i}.jpg`)] } });
-      await screen.findByAltText(`${name} preview`);
-    }
+    render(<CreateAvatarPage />);
+    await addAllPhotos();
     const input = screen.getByLabelText("Height in centimetres");
     for (const bad of ["", "50", "99.9", "251", "abc"]) {
       fireEvent.change(input, { target: { value: bad } });
@@ -151,14 +175,12 @@ describe("CreateAvatarPage", () => {
 
   it("S1-UT-12 (d) server rejects a photo: the error is shown and success is not", async () => {
     fetchSpy.mockResolvedValue({ ok: false, json: async () => ({ error: "front: image must be under 10MB" }) });
-    const { container } = render(<CreateAvatarPage />);
-    for (const [i, name] of ["Front View", "Back View", "Left Side", "Right Side"].entries()) {
-      fireEvent.change(slotInputs(container)[0], { target: { files: [photo(`p${i}.jpg`)] } });
-      await screen.findByAltText(`${name} preview`);
-    }
+    render(<CreateAvatarPage />);
+    await addAllPhotos();
     fireEvent.change(screen.getByLabelText("Height in centimetres"), { target: { value: "175" } });
     fireEvent.click(createButton());
-    await vi.waitFor(() => expect(alertSpy).toHaveBeenCalledWith("front: image must be under 10MB"));
+    expect((await screen.findByRole("alert")).textContent).toBe("front: image must be under 10MB");
+    expect(alertSpy).not.toHaveBeenCalled();
     expect(screen.queryByText("Photos uploaded successfully!")).toBeNull();
     expect(fetchSpy).toHaveBeenCalledTimes(1); // stops at the first failure
   });
