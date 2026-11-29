@@ -76,19 +76,30 @@ const MAX_PER_STORE = 130;
 const EXCLUDE =
   /lingerie|bra\b|bralette|underwear|thong|brief|sock|hat\b|cap\b|beanie|bag|backpack|belt|wallet|scarf|glove|sneaker|shoe|boot|sandal|slipper|heel|gift|card|bottle|towel|mask|jewel|necklace|earring|ring\b|sunglass|keychain|sticker|candle|swim|bikini|bodysuit|shapewear|placeholder|accessor/i;
 
-const RULES: [RegExp, ClothingType][] = [
+// Words that name the garment itself. These win over material words, so a
+// "Fleece Sweatpant" is pants and a "Denim Jacket" is outerwear.
+const GARMENT_WORDS: [RegExp, ClothingType][] = [
   [/dress|gown|skirt/i, "Dresses"],
   [/jumpsuit|romper|matching set|\bset\b|co-?ord|tracksuit/i, "Sets & Jumpsuits"],
   [/legging|tights|yoga pant/i, "Leggings"],
-  [/jean|denim/i, "Jeans"],
-  [/short/i, "Shorts"],
+  [/\bjeans?\b/i, "Jeans"],
+  [/\bshorts?\b(?![\s-]*sleeve)/i, "Shorts"],
+  [/pant|trouser|jogger|chino|\bbottoms?\b|sweatpant/i, "Pants"],
   [/jacket|coat|outerwear|parka|vest|puffer|bomber|windbreaker|anorak|overshirt|blazer/i, "Outerwear"],
-  [/hoodie|sweatshirt|sweater|knit|cardigan|pullover|fleece|crewneck|jumper/i, "Sweaters & Hoodies"],
-  [/pant|trouser|jogger|chino|bottom|sweatpant/i, "Pants"],
-  [/t-?shirt|\btee\b|tees/i, "T-Shirts"],
-  [/shirt|woven|button|polo|henley/i, "Shirts"],
-  [/top|tank|crop|bandeau|blouse|cami|corset|ss |ls |sleeveless/i, "Tops"],
+  [/hoodie|sweatshirt|sweater|cardigan|pullover|crewneck|jumper|quarter-?zip|half-?zip/i, "Sweaters & Hoodies"],
+  [/t-?shirt|\btees?\b/i, "T-Shirts"],
+  [/shirt|button|polo|henley/i, "Shirts"],
+  [/top|tank|crop|bandeau|blouse|cami|corset|ss |ls |sleeveless|jersey/i, "Tops"],
 ];
+
+// Material words: only used when nothing names the garment.
+const MATERIAL_WORDS: [RegExp, ClothingType][] = [
+  [/denim/i, "Jeans"],
+  [/knit|fleece/i, "Sweaters & Hoodies"],
+  [/woven/i, "Shirts"],
+];
+
+const BOTTOM_TYPES: ClothingType[] = ["Pants", "Jeans", "Shorts", "Leggings"];
 
 /** Stores mark this in the product type ("Womens>Apparel>…") or the tags ("WOMENS", "MENS"). */
 export function genderOf(p: Pick<ShopifyProduct, "product_type" | "tags">): "men" | "women" | null {
@@ -98,11 +109,31 @@ export function genderOf(p: Pick<ShopifyProduct, "product_type" | "tags">): "men
   return null;
 }
 
-function classify(p: ShopifyProduct): ClothingType | null {
-  const text = `${p.product_type} ${p.title}`;
-  if (EXCLUDE.test(text)) return null;
-  for (const [re, type] of RULES) if (re.test(text)) return type;
-  return null;
+/**
+ * The clothing type, from the product's name first, then the store's category,
+ * then material words. When the store published garment measurements, those decide
+ * between top and bottom wear: an inseam or rise means bottoms, a chest or sleeve tops.
+ */
+export function classify(p: Pick<ShopifyProduct, "product_type" | "title">, chart?: GarmentChart | null): ClothingType | null {
+  if (EXCLUDE.test(`${p.product_type} ${p.title}`)) return null;
+  const match = (rules: [RegExp, ClothingType][], texts: string[]) => {
+    for (const text of texts) for (const [re, type] of rules) if (re.test(text)) return type;
+    return null;
+  };
+  let type =
+    match(GARMENT_WORDS, [p.title, p.product_type]) ?? match(MATERIAL_WORDS, [p.title, p.product_type]);
+
+  const rows = Object.values(chart ?? {});
+  const bottomChart = rows.some((r) => r.inseam !== undefined || r.rise !== undefined);
+  const topChart = rows.some((r) => r.chest !== undefined || r.sleeveLength !== undefined);
+  if (bottomChart && !topChart && (!type || !BOTTOM_TYPES.includes(type))) {
+    const inseam = Math.max(...rows.map((r) => r.inseam ?? 0));
+    type = inseam > 0 && inseam < 12 ? "Shorts" : "Pants";
+  } else if (topChart && !bottomChart && (!type || BOTTOM_TYPES.includes(type))) {
+    const tops = GARMENT_WORDS.filter(([, t]) => !BOTTOM_TYPES.includes(t));
+    type = match(tops, [p.title, p.product_type]) ?? "Tops";
+  }
+  return type;
 }
 
 const FIBER = /\b(cotton|polyester|nylon|elastane|spandex|wool|linen|viscose|rayon|cashmere|lyocra|modal|acrylic|lyocell|silk|leather)\b/i;
@@ -133,7 +164,8 @@ function sized(url: string): string {
 }
 
 function normalize(p: ShopifyProduct, store: Store): Product | null {
-  const type = classify(p);
+  const chart = parseGarmentChart(p.body_html);
+  const type = classify(p, chart);
   if (!type || p.images.length === 0) return null;
 
   const idx = p.options.findIndex((o) => /size/i.test(o.name));
@@ -171,7 +203,7 @@ function normalize(p: ShopifyProduct, store: Store): Product | null {
     gender: genderOf(p) ?? store.defaultGender ?? null,
     sizes,
     colors,
-    garment: parseGarmentChart(p.body_html),
+    garment: chart,
     url: `https://${store.domain}/products/${p.handle}`,
   };
 }
@@ -209,7 +241,7 @@ async function loadProducts(): Promise<Product[]> {
   return mixed;
 }
 
-export const getProducts = unstable_cache(loadProducts, ["shop-products-v5"], { revalidate: 3600 });
+export const getProducts = unstable_cache(loadProducts, ["shop-products-v6"], { revalidate: 3600 });
 
 export async function getProduct(id: string): Promise<Product | undefined> {
   return (await getProducts()).find((p) => p.id === id);
