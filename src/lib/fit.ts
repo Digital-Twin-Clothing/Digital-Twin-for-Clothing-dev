@@ -11,7 +11,13 @@
 import type { ClothingType } from "@/lib/shop";
 import type { GarmentChart, GarmentDims } from "@/lib/garment-chart";
 
-export type Measurements = { chestCm?: number | null; waistCm?: number | null; hipCm?: number | null };
+export type Measurements = {
+  chestCm?: number | null;
+  waistCm?: number | null;
+  hipCm?: number | null;
+  /** Body shape for the 3D body; not used for sizing. */
+  bodyType?: "female" | "male" | null;
+};
 export type Dim = "chest" | "waist" | "hip";
 export type Spec = Partial<Record<Dim, number>>;
 

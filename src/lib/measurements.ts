@@ -33,6 +33,10 @@ export function parseMeasurements(input: unknown): { ok: true; value: Measuremen
     }
     value[key] = Math.round(raw * 10) / 10;
   }
+  const bodyType = (input as Record<string, unknown>).bodyType;
+  if (bodyType === undefined || bodyType === null || bodyType === "") value.bodyType = null;
+  else if (bodyType === "female" || bodyType === "male") value.bodyType = bodyType;
+  else return { ok: false, error: "Body type must be female or male" };
   return { ok: true, value };
 }
 

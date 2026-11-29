@@ -5,7 +5,12 @@ import type { Measurements } from "@/lib/fit";
 export async function getMeasurements(userId: string): Promise<Measurements | null> {
   const [record] = await db.get(db.key(["BodyProfile", userId]));
   if (!record) return null;
-  return { chestCm: record.chestCm ?? null, waistCm: record.waistCm ?? null, hipCm: record.hipCm ?? null };
+  return {
+    chestCm: record.chestCm ?? null,
+    waistCm: record.waistCm ?? null,
+    hipCm: record.hipCm ?? null,
+    bodyType: record.bodyType === "female" || record.bodyType === "male" ? record.bodyType : null,
+  };
 }
 
 /** The height saved with the user's avatar photos, if any. */

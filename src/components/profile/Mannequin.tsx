@@ -5,38 +5,66 @@ import type { MannequinInput } from "@/lib/mannequin";
 import type { GarmentInput } from "@/lib/garment";
 import { ModelViewer } from "./ModelViewer";
 
+export type BodyInput = MannequinInput & { bodyType?: "female" | "male" | null };
+
 /**
- * Builds the stand-in body (optionally wearing a garment) in the browser,
- * exports it as a GLB in memory and shows it in the same viewer that will
- * later show the scanned model.
+ * Builds the person's body (optionally wearing a garment) in the browser, exports
+ * it as a GLB in memory and shows it in the same viewer that will later show the
+ * scanned model. Uses the realistic MakeHuman body; if that can't load, falls back
+ * to the simple mannequin.
  */
-export function Mannequin({ body, garment, alt }: { body: MannequinInput; garment?: GarmentInput; alt?: string }) {
+export function Mannequin({
+  body,
+  garment,
+  alt,
+  defaultBodyType = "male",
+}: {
+  body: BodyInput;
+  garment?: GarmentInput;
+  alt?: string;
+  /** Used when the person hasn't chosen a body shape. */
+  defaultBodyType?: "female" | "male";
+}) {
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   // Rebuild only when the inputs actually change.
-  const key = JSON.stringify([body, garment ?? null]);
+  const key = JSON.stringify([body, garment ?? null, defaultBodyType]);
 
   useEffect(() => {
     let cancelled = false;
     let made: string | null = null;
-    const [b, g] = JSON.parse(key) as [MannequinInput, GarmentInput | null];
+    const [b, g, fallbackSex] = JSON.parse(key) as [BodyInput, GarmentInput | null, "female" | "male"];
     (async () => {
       try {
-        const [{ buildMannequin, bodyLayout }, garmentLib, THREE, { GLTFExporter }] = await Promise.all([
-          import("@/lib/mannequin"),
-          import("@/lib/garment"),
-          import("three"),
-          import("three/examples/jsm/exporters/GLTFExporter.js"),
-        ]);
-        const scene = new THREE.Group();
-        scene.add(buildMannequin(b));
-        if (g) scene.add(garmentLib.buildGarment(bodyLayout(b), g));
+        const THREE = await import("three");
+        const { GLTFExporter } = await import("three/examples/jsm/exporters/GLTFExporter.js");
+        let scene: InstanceType<typeof THREE.Group>;
+        try {
+          const [{ loadHumanAsset }, { shapeHuman }, { buildOutfit }] = await Promise.all([
+            import("@/lib/human/asset"),
+            import("@/lib/human/shape"),
+            import("@/lib/human/clothes"),
+          ]);
+          const asset = await loadHumanAsset();
+          const sex = b.bodyType ?? fallbackSex;
+          const shape = shapeHuman(asset, { sex, heightCm: b.heightCm, chestCm: b.chestCm, waistCm: b.waistCm, hipCm: b.hipCm });
+          scene = buildOutfit(asset, shape, sex, g ?? undefined);
+        } catch (error) {
+          console.error("Realistic body unavailable, using the simple mannequin:", error);
+          const [{ buildMannequin, bodyLayout }, { buildGarment }] = await Promise.all([
+            import("@/lib/mannequin"),
+            import("@/lib/garment"),
+          ]);
+          scene = new THREE.Group();
+          scene.add(buildMannequin(b));
+          if (g) scene.add(buildGarment(bodyLayout(b), g));
+        }
         const glb = await new GLTFExporter().parseAsync(scene, { binary: true });
         if (cancelled) return;
         made = URL.createObjectURL(new Blob([glb as ArrayBuffer], { type: "model/gltf-binary" }));
         setUrl(made);
       } catch (error) {
-        console.error("Mannequin build error:", error);
+        console.error("3D preview build error:", error);
         if (!cancelled) setFailed(true);
       }
     })();
@@ -48,7 +76,7 @@ export function Mannequin({ body, garment, alt }: { body: MannequinInput; garmen
 
   if (failed) return <p className="p-8 text-mute">The 3D preview could not be shown in this browser.</p>;
   if (!url) {
-    return <div className="flex h-[480px] items-center justify-center text-sm text-mute">Building your 3D preview…</div>;
+    return <div className="flex h-[560px] items-center justify-center text-sm text-mute">Building your 3D preview…</div>;
   }
-  return <ModelViewer src={url} alt={alt ?? "Stand-in 3D body built from your height and measurements"} />;
+  return <ModelViewer src={url} alt={alt ?? "3D body built from your height and measurements"} />;
 }

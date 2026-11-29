@@ -54,16 +54,20 @@ type Store = {
   pages: number;
   /** Used when a product is not tagged men's or women's. */
   defaultGender?: "men" | "women";
-  /** Show products that come with garment measurements first. */
-  preferMeasured?: boolean;
+  /** Only keep products that come with garment measurements. */
+  onlyMeasured?: boolean;
+  /** Most products to keep from this store (default MAX_PER_STORE). */
+  max?: number;
 };
 
 const STORES: Store[] = [
-  { key: "gs", domain: "gymshark.com", pages: 2 },
-  { key: "fn", domain: "fashionnova.com", pages: 2 },
-  { key: "ts", domain: "taylorstitch.com", pages: 1 },
+  // Paused: these stores don't publish garment measurements, so sizing and the 3D
+  // try-on can only guess for them. Uncomment to bring them back.
+  // { key: "gs", domain: "gymshark.com", pages: 2 },
+  // { key: "fn", domain: "fashionnova.com", pages: 2 },
+  // { key: "ts", domain: "taylorstitch.com", pages: 1 },
   // Publishes per-size garment measurements; untagged items are menswear.
-  { key: "ald", domain: "aimeleondore.com", pages: 2, defaultGender: "men", preferMeasured: true },
+  { key: "ald", domain: "aimeleondore.com", pages: 6, defaultGender: "men", onlyMeasured: true, max: 400 },
 ];
 
 const MAX_PER_STORE = 130;
@@ -191,8 +195,8 @@ async function fetchStore(store: Store): Promise<Product[]> {
       break;
     }
   }
-  if (store.preferMeasured) out.sort((a, b) => Number(!!b.garment) - Number(!!a.garment));
-  return out.slice(0, MAX_PER_STORE);
+  const kept = store.onlyMeasured ? out.filter((p) => p.garment) : out;
+  return kept.slice(0, store.max ?? MAX_PER_STORE);
 }
 
 /** Pulls clothing from every store; a failing store is skipped, not fatal. */
@@ -205,7 +209,7 @@ async function loadProducts(): Promise<Product[]> {
   return mixed;
 }
 
-export const getProducts = unstable_cache(loadProducts, ["shop-products-v4"], { revalidate: 3600 });
+export const getProducts = unstable_cache(loadProducts, ["shop-products-v5"], { revalidate: 3600 });
 
 export async function getProduct(id: string): Promise<Product | undefined> {
   return (await getProducts()).find((p) => p.id === id);

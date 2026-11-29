@@ -99,6 +99,7 @@ export default async function TryOnPage({
               body={body}
               garment={{ type: product.type, color, spec: fit?.spec ?? {}, actual: fit?.garment }}
               alt={`${product.title} in size ${size} on a 3D body`}
+              defaultBodyType={product.gender === "women" ? "female" : "male"}
             />
           </div>
 

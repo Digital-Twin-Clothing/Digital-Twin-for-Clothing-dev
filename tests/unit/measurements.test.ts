@@ -20,14 +20,14 @@ describe("parseMeasurements", () => {
   it("accepts values in range and rounds to one decimal", () => {
     expect(parseMeasurements({ chestCm: 96.54, waistCm: 80, hipCm: 100 })).toEqual({
       ok: true,
-      value: { chestCm: 96.5, waistCm: 80, hipCm: 100 },
+      value: { chestCm: 96.5, waistCm: 80, hipCm: 100, bodyType: null },
     });
   });
 
   it("treats missing, empty or null values as not entered", () => {
     expect(parseMeasurements({ chestCm: 96, waistCm: "" })).toEqual({
       ok: true,
-      value: { chestCm: 96, waistCm: null, hipCm: null },
+      value: { chestCm: 96, waistCm: null, hipCm: null, bodyType: null },
     });
   });
 
@@ -36,6 +36,12 @@ describe("parseMeasurements", () => {
     expect(parseMeasurements({ hipCm: "100" })).toEqual({ ok: false, error: "Hips must be between 60 and 180 cm" });
     expect(parseMeasurements({ chestCm: Number.NaN })).toMatchObject({ ok: false });
     expect(parseMeasurements(null)).toMatchObject({ ok: false });
+  });
+
+  it("accepts a body type of female or male, and nothing else", () => {
+    expect(parseMeasurements({ bodyType: "female" })).toMatchObject({ ok: true, value: { bodyType: "female" } });
+    expect(parseMeasurements({ bodyType: "male" })).toMatchObject({ ok: true, value: { bodyType: "male" } });
+    expect(parseMeasurements({ bodyType: "robot" })).toEqual({ ok: false, error: "Body type must be female or male" });
   });
 
   it("hasAnyMeasurement", () => {

@@ -28,6 +28,7 @@ export function MeasurementsForm({ initial }: { initial: Measurements | null }) 
     waistCm: show(initial?.waistCm, "in"),
     hipCm: show(initial?.hipCm, "in"),
   });
+  const [bodyType, setBodyType] = useState<"female" | "male" | "">(initial?.bodyType ?? "");
   const [status, setStatus] = useState<{ kind: "idle" | "saving" | "saved" } | { kind: "error"; message: string }>({
     kind: "idle",
   });
@@ -47,7 +48,7 @@ export function MeasurementsForm({ initial }: { initial: Measurements | null }) 
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
-    const body: Record<string, number | null> = {};
+    const body: Record<string, number | string | null> = { bodyType: bodyType || null };
     for (const key of MEASUREMENT_KEYS) {
       const raw = values[key].trim();
       if (raw === "") {
@@ -98,6 +99,36 @@ export function MeasurementsForm({ initial }: { initial: Measurements | null }) 
           ))}
         </div>
       </div>
+
+      <fieldset className="mb-6">
+        <legend className="text-sm font-medium text-ink">Body shape</legend>
+        <span className="mt-0.5 block text-xs text-mute">Shapes your 3D body. It doesn&apos;t change size recommendations.</span>
+        <div className="mt-2 flex gap-2" role="radiogroup" aria-label="Body shape">
+          {(
+            [
+              ["female", "Female"],
+              ["male", "Male"],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              role="radio"
+              aria-checked={bodyType === value}
+              onClick={() => {
+                setBodyType(value);
+                setStatus({ kind: "idle" });
+              }}
+              className={
+                "rounded-full border px-4 py-1.5 text-sm " +
+                (bodyType === value ? "border-ink bg-ink text-bg" : "border-line text-ink hover:border-ink")
+              }
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </fieldset>
 
       <div className="grid gap-5 sm:grid-cols-3">
         {MEASUREMENT_KEYS.map((key) => {

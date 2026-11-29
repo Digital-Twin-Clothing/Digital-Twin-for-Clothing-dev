@@ -17,14 +17,24 @@ export function ModelViewer({ src, alt }: { src: string; alt: string }) {
   }, []);
 
   if (!ready) {
-    return <div className="flex h-[480px] items-center justify-center text-sm text-mute">Loading 3D viewer…</div>;
+    return <div className="flex h-[560px] items-center justify-center text-sm text-mute">Loading 3D viewer…</div>;
   }
   return createElement("model-viewer", {
     src,
     alt,
     "camera-controls": true,
     "auto-rotate": true,
-    "shadow-intensity": "1",
-    style: { width: "100%", height: "480px" },
+    "auto-rotate-delay": "4000",
+    "rotation-per-second": "18deg",
+    "interaction-prompt": "none",
+    // Soft studio light, front-on, the whole body in frame.
+    "environment-image": "neutral",
+    "tone-mapping": "neutral",
+    exposure: "1.05",
+    "shadow-intensity": "0.9",
+    "shadow-softness": "0.9",
+    "camera-orbit": "0deg 82deg auto",
+    "field-of-view": "26deg",
+    style: { width: "100%", height: "560px", backgroundColor: "transparent" },
   });
 }
