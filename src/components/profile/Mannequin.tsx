@@ -27,6 +27,8 @@ export function Mannequin({
 }) {
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  /** Set when the 3D body could not be shaped as large or small as the person's measurements. */
+  const [limitNote, setLimitNote] = useState<string | null>(null);
   // Rebuild only when the inputs actually change.
   const key = JSON.stringify([body, garment ?? null, defaultBodyType]);
 
@@ -57,6 +59,7 @@ export function Mannequin({
           ]);
           const sex = b.bodyType ?? fallbackSex;
           const shape = shapeHuman(asset, { sex, heightCm: b.heightCm, chestCm: b.chestCm, waistCm: b.waistCm, hipCm: b.hipCm });
+          if (!cancelled) setLimitNote(bodyLimitNote(b, shape.girthsCm));
           scene = buildOutfit(asset, shape, sex, g ? { ...g, photos } : undefined);
         } catch (error) {
           console.error("Realistic body unavailable, using the simple mannequin:", error);
@@ -87,5 +90,31 @@ export function Mannequin({
   if (!url) {
     return <div className="flex h-[560px] items-center justify-center text-sm text-mute">Building your 3D preview…</div>;
   }
-  return <ModelViewer src={url} alt={alt ?? "3D body built from your height and measurements"} />;
+  return (
+    <>
+      <ModelViewer src={url} alt={alt ?? "3D body built from your height and measurements"} />
+      {limitNote && <p className="border-t border-line px-6 py-3 text-xs text-mute">{limitNote}</p>}
+    </>
+  );
+}
+
+/**
+ * The body model has a natural range. When a measurement is outside it, say what the
+ * 3D body shows instead, so the picture and the size advice don't seem to disagree.
+ */
+export function bodyLimitNote(
+  wanted: { chestCm?: number | null; waistCm?: number | null; hipCm?: number | null },
+  shown: { chest: number; waist: number; hip: number },
+): string | null {
+  const parts = (
+    [
+      ["chest", wanted.chestCm, shown.chest],
+      ["waist", wanted.waistCm, shown.waist],
+      ["hips", wanted.hipCm, shown.hip],
+    ] as const
+  ).flatMap(([label, w, s]) =>
+    typeof w === "number" && Math.abs(w - s) > 4 ? [`${label} ${Math.round(s)} cm (yours: ${Math.round(w)} cm)`] : [],
+  );
+  if (!parts.length) return null;
+  return `The 3D body is drawn with ${parts.join(", ")}, the closest the body model can reach. Size advice uses your own measurements.`;
 }

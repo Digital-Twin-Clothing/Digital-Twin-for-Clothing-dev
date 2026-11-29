@@ -157,3 +157,14 @@ describe("buildOutfit", () => {
     expect(glb.byteLength).toBeLessThan(4_000_000);
   });
 });
+
+describe("bodyLimitNote", () => {
+  it("explains when the 3D body can't match the measurements, and stays quiet otherwise", async () => {
+    const { bodyLimitNote } = await import("@/components/profile/Mannequin");
+    const saved = { sex: "female" as const, heightCm: 162.6, chestCm: 127, waistCm: 76.2, hipCm: 61 };
+    const shown = shapeHuman(asset, saved).girthsCm;
+    expect(bodyLimitNote(saved, shown)).toMatch(/chest \d+ cm \(yours: 127 cm\)/);
+    const normal = shapeHuman(asset, man).girthsCm;
+    expect(bodyLimitNote(man, normal)).toBeNull();
+  });
+});
