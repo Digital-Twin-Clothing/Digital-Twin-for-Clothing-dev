@@ -171,6 +171,13 @@ export function ProductDetail({ product, fit }: { product: Product; fit: FitInfo
           {size ? "Add to bag" : "Select a size"}
         </button>
 
+        <Link
+          href={`/shop/${product.id}/try-on${size || recommended ? `?size=${encodeURIComponent((size ?? recommended)!)}` : ""}`}
+          className="mt-3 block w-full rounded-full border border-ink px-6 py-3 text-center text-sm text-ink transition-colors hover:bg-ink hover:text-bg"
+        >
+          Try on in 3D
+        </Link>
+
         <a
           href={product.url}
           target="_blank"

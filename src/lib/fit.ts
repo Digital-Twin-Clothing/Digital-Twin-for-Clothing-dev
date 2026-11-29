@@ -10,7 +10,7 @@ import type { ClothingType } from "@/lib/shop";
 
 export type Measurements = { chestCm?: number | null; waistCm?: number | null; hipCm?: number | null };
 export type Dim = "chest" | "waist" | "hip";
-type Spec = Partial<Record<Dim, number>>;
+export type Spec = Partial<Record<Dim, number>>;
 
 export type FitResult =
   | { kind: "recommended"; size: string; source: "label" | "standard"; notes: string[] }
@@ -154,3 +154,33 @@ export function recommendSize(
   }
   return { kind: "recommended", size: chosen.size, source, notes };
 }
+
+export type Verdict = "tight" | "snug" | "good" | "roomy";
+
+/** How one particular size fits, measurement by measurement. Null if we have no chart for it. */
+export function fitOfSize(
+  product: { type: ClothingType; gender: "men" | "women" | null; sizes: string[] },
+  size: string,
+  m: Measurements,
+): { source: "label" | "standard"; spec: Spec; verdicts: { dim: Dim; verdict: Verdict }[] } | null {
+  if (!product.gender) return null;
+  const r = resolve(size, product.gender);
+  if (!r) return null;
+  const dims = relevantDims(product.type).filter((d) => r.spec[d] !== undefined);
+  const use = dims.length ? dims : (["chest", "waist", "hip"] as Dim[]).filter((d) => r.spec[d] !== undefined);
+  const value = (d: Dim) => {
+    const cm = d === "chest" ? m.chestCm : d === "waist" ? m.waistCm : m.hipCm;
+    return typeof cm === "number" ? cm / CM_PER_INCH : undefined;
+  };
+  const verdicts = use.flatMap((dim) => {
+    const v = value(dim);
+    if (v === undefined) return [];
+    const top = r.spec[dim]!;
+    const verdict: Verdict =
+      v > top + TOLERANCE_IN ? "tight" : v > top - 0.75 ? "snug" : v < top - 2.5 ? "roomy" : "good";
+    return [{ dim, verdict }];
+  });
+  return { source: r.source, spec: r.spec, verdicts };
+}
+
+export const DIM_WORDS = DIM_WORD;

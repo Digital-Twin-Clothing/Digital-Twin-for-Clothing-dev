@@ -26,6 +26,8 @@ export type Product = {
   /** Whose size chart applies; null when the store does not say. */
   gender: "men" | "women" | null;
   sizes: string[];
+  /** Colour names from the store's colour option, if it has one. */
+  colors: string[];
   /** Link to the product on the original store. */
   url: string;
 };
@@ -126,6 +128,11 @@ function normalize(p: ShopifyProduct, store: { key: string; domain: string }): P
   );
   if (sizes.length === 0) sizes.push("One size");
 
+  const colorIdx = p.options.findIndex((o) => /colou?r/i.test(o.name));
+  const colorOf = (v: ShopifyProduct["variants"][number]) =>
+    colorIdx === 0 ? v.option1 : colorIdx === 1 ? v.option2 : colorIdx === 2 ? v.option3 : null;
+  const colors = Array.from(new Set(available.map(colorOf).filter((c): c is string => !!c)));
+
   const price = Math.min(...available.map((v) => parseFloat(v.price)));
   if (!isFinite(price) || price <= 0) return null;
 
@@ -144,6 +151,7 @@ function normalize(p: ShopifyProduct, store: { key: string; domain: string }): P
     type,
     gender: genderOf(p),
     sizes,
+    colors,
     url: `https://${store.domain}/products/${p.handle}`,
   };
 }
@@ -180,7 +188,7 @@ async function loadProducts(): Promise<Product[]> {
   return mixed;
 }
 
-export const getProducts = unstable_cache(loadProducts, ["shop-products-v2"], { revalidate: 3600 });
+export const getProducts = unstable_cache(loadProducts, ["shop-products-v3"], { revalidate: 3600 });
 
 export async function getProduct(id: string): Promise<Product | undefined> {
   return (await getProducts()).find((p) => p.id === id);

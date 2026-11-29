@@ -4,12 +4,10 @@ import { getCurrentUser } from "@/lib/auth-helpers";
 import { db } from "@/lib/db";
 import { formatHeight } from "@/lib/height";
 import { modelState, type ModelState } from "@/lib/avatar-model";
-import { getMeasurements } from "@/lib/body-profile";
+import { DEFAULT_HEIGHT_CM, getMeasurements } from "@/lib/body-profile";
 import { ModelViewer } from "@/components/profile/ModelViewer";
 import { Mannequin } from "@/components/profile/Mannequin";
 import { MeasurementsForm } from "@/components/profile/MeasurementsForm";
-
-const DEFAULT_HEIGHT_CM = 170;
 
 const STAND_IN_NOTE: Record<Exclude<ModelState, "ready">, string> = {
   none: "This is a stand-in body built from your height and measurements. Upload photos to get a model made from you.",
@@ -69,7 +67,7 @@ export default async function ProfilePage() {
               <ModelViewer src={`/api/avatar-model?v=${updatedAt?.getTime() ?? 0}`} alt="Your 3D body model" />
             ) : (
               <>
-                <Mannequin heightCm={heightCm ?? DEFAULT_HEIGHT_CM} {...(measurements ?? {})} />
+                <Mannequin body={{ heightCm: heightCm ?? DEFAULT_HEIGHT_CM, ...(measurements ?? {}) }} />
                 <p className="border-t border-line px-8 py-4 text-sm text-mute">
                   {STAND_IN_NOTE[model]}
                   {heightCm === undefined && ` It uses an average height (${DEFAULT_HEIGHT_CM} cm) until you upload photos with your height.`}
