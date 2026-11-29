@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Measurements } from "@/lib/fit";
-import { LIMITS_CM, MEASUREMENT_KEYS, type MeasurementKey } from "@/lib/measurements";
+import { LIMITS_CM, MEASUREMENT_KEYS, measurementWarnings, type MeasurementKey } from "@/lib/measurements";
 
 const CM_PER_INCH = 2.54;
 const LABELS: Record<MeasurementKey, [string, string]> = {
@@ -45,6 +45,16 @@ export function MeasurementsForm({ initial }: { initial: Measurements | null }) 
     setValues(converted);
     setUnit(next);
   };
+
+  // Warn about unusual combinations as the person types (saving is still allowed).
+  const warnings = measurementWarnings(
+    Object.fromEntries(
+      MEASUREMENT_KEYS.map((k) => {
+        const n = Number(values[k]);
+        return [k, values[k].trim() === "" || !Number.isFinite(n) ? null : unit === "cm" ? n : n * CM_PER_INCH];
+      }),
+    ),
+  );
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -158,6 +168,14 @@ export function MeasurementsForm({ initial }: { initial: Measurements | null }) 
           );
         })}
       </div>
+
+      {warnings.length > 0 && (
+        <ul role="status" className="mt-5 space-y-1 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          {warnings.map((w) => (
+            <li key={w}>{w}</li>
+          ))}
+        </ul>
+      )}
 
       <div className="mt-6 flex items-center gap-4">
         <button

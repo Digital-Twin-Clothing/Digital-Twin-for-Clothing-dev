@@ -7,6 +7,8 @@ import { DIM_WORDS, fitOfSize, recommendSize, type Measurements, type Verdict } 
 import { garmentColor } from "@/lib/garment";
 import { Mannequin } from "@/components/profile/Mannequin";
 import { replicaFor } from "@/lib/replicas";
+import { measurementsUsedFor } from "@/lib/measurements";
+import { UsedMeasurements } from "../ProductDetail";
 import { GARMENT_FIELDS, formatInches } from "@/components/shop/garment-format";
 
 const VERDICT: Record<Verdict, string> = {
@@ -174,6 +176,10 @@ export default async function TryOnPage({
                 </p>
               )}
             </div>
+
+            {measurementsUsedFor(product.type, measurements).length > 0 && (
+              <UsedMeasurements used={measurementsUsedFor(product.type, measurements)} />
+            )}
 
             {fit?.garment && (
               <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-1 rounded-xl border border-line px-4 py-3 text-sm">

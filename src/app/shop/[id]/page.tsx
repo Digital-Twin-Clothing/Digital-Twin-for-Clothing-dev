@@ -4,6 +4,7 @@ import { getProduct, getSuggested } from "@/lib/shop";
 import { getCurrentUser } from "@/lib/auth-helpers";
 import { getMeasurements } from "@/lib/body-profile";
 import { recommendSize, type FitResult } from "@/lib/fit";
+import { measurementsUsedFor } from "@/lib/measurements";
 import { ProductDetail, type FitInfo } from "./ProductDetail";
 
 /** The size recommendation for this shopper, or why there is none. Never breaks the page. */
@@ -14,7 +15,7 @@ async function fitFor(product: Parameters<typeof recommendSize>[0]): Promise<Fit
     const m = await getMeasurements(user.id);
     if (!m) return { state: "no-measurements" };
     const result: FitResult = recommendSize(product, m);
-    return { state: "result", result };
+    return { state: "result", result, used: measurementsUsedFor(product.type, m) };
   } catch (error) {
     console.error("Size recommendation error:", error);
     return { state: "unavailable" };

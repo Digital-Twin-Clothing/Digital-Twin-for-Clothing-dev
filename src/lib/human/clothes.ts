@@ -28,9 +28,12 @@ export type OutfitGarment = {
   photos?: GarmentPhotos;
 };
 
+/** Moves a photo coordinate onto the garment if it falls on the photo's background. */
+export type PhotoSnap = (u: number, v: number) => [number, number];
+
 export type GarmentPhotos = {
-  front: { texture: THREE.Texture; map: PhotoMap };
-  back?: { texture: THREE.Texture; map: PhotoMap };
+  front: { texture: THREE.Texture; map: PhotoMap; snap?: PhotoSnap };
+  back?: { texture: THREE.Texture; map: PhotoMap; snap?: PhotoSnap };
   /** A fabric close-up, tiled wherever there is no photo. */
   fabric?: { texture: THREE.Texture; repeatCm: number };
   hood?: boolean;
@@ -575,7 +578,8 @@ function photoMeshes(
     return [mirrored ? x1 - t * (x1 - x0) : x0 + t * (x1 - x0), y0 + k * (y1 - y0)];
   };
 
-  const sleeveUV = (v: number, map: PhotoMap, back: boolean): [number, number] => {
+  /** Photo coordinate along the photo's sleeve, plus how far down the arm (m) the point is. */
+  const sleeveUV = (v: number, map: PhotoMap, back: boolean): [number, number, number] => {
     const left = parts.left.has(asset.parts[v]);
     const S = shape.joint(left ? "l-shoulder" : "r-shoulder");
     const Hn = shape.joint(left ? "l-hand" : "r-hand");
@@ -597,7 +601,21 @@ function photoMeshes(
     py /= pl;
     if (px * (sl.sx - 0.5) < 0) (px = -px), (py = -py);
     const t = Math.min(1, Math.max(0, along / Math.max(P.sleeve ?? 0.1, 0.05)));
-    return [sl.sx + t * ax + across * sl.half * px, sl.sy + t * ay + across * sl.half * py];
+    return [sl.sx + t * ax + across * sl.half * px, sl.sy + t * ay + across * sl.half * py, along];
+  };
+
+  /**
+   * Sleeves follow the photo's sleeve, but the shoulder cap (above and just below the
+   * shoulder joint) continues the torso's mapping outwards, blending into the sleeve over
+   * SHOULDER_BLEND metres. Otherwise the whole cap reads one spot of the photo and smears it.
+   */
+  const SHOULDER_BLEND = 0.08;
+  const armUV = (v: number, map: PhotoMap, back: boolean): [number, number] => {
+    const [su, sv, along] = sleeveUV(v, map, back);
+    if (along >= SHOULDER_BLEND) return [su, sv];
+    const [tu, tv] = torsoUV(v, map, back);
+    const w = Math.min(1, Math.max(0, along / SHOULDER_BLEND));
+    return [tu + (su - tu) * w, tv + (sv - tv) * w];
   };
 
   const front: number[] = [];
@@ -611,11 +629,13 @@ function photoMeshes(
   }
 
   const meshes: THREE.Mesh[] = [];
-  const side = (tris: number[], photo: { texture: THREE.Texture; map: PhotoMap } | undefined, isBack: boolean, name: string) => {
+  const side = (tris: number[], photo: GarmentPhotos["front"] | undefined, isBack: boolean, name: string) => {
     if (!tris.length) return;
     if (photo) {
       const uv = (v: number): [number, number] => {
-        const [u, y] = isArm(v) && photo.map.sleeves ? sleeveUV(v, photo.map, isBack) : torsoUV(v, photo.map, isBack);
+        let [u, y] = isArm(v) && photo.map.sleeves ? armUV(v, photo.map, isBack) : torsoUV(v, photo.map, isBack);
+        // Never show the photo's background (e.g. above a sloping shoulder seam): move onto the garment.
+        if (photo.snap) [u, y] = photo.snap(u, y);
         return [u, 1 - y];
       };
       meshes.push(meshWithUV(pos, tris, uv, photoMaterial(photo.texture), name));

@@ -11,7 +11,7 @@ export type FitInfo =
   | { state: "signed-out" }
   | { state: "no-measurements" }
   | { state: "unavailable" }
-  | { state: "result"; result: FitResult };
+  | { state: "result"; result: FitResult; used?: { label: string; cm: number }[] };
 
 const DIM_WORD: Record<Dim, string> = { chest: "chest", waist: "waist", hip: "hips" };
 
@@ -84,7 +84,27 @@ function FitBox({ fit, brand }: { fit: FitInfo; brand: string }) {
     <div className="mb-4 rounded-xl border border-line bg-card px-4 py-3 text-sm" aria-live="polite">
       <p className="mb-1 text-xs font-medium uppercase tracking-wide text-mute">Your size</p>
       {body}
+      {fit.state === "result" && fit.used && fit.used.length > 0 && <UsedMeasurements used={fit.used} />}
     </div>
+  );
+}
+
+/** "Based on your chest 50″ (127 cm) · Edit" so a mistyped measurement is easy to spot. */
+export function UsedMeasurements({ used }: { used: { label: string; cm: number }[] }) {
+  return (
+    <p className="mt-2 text-xs text-mute">
+      Based on your{" "}
+      {used.map((u, i) => (
+        <span key={u.label}>
+          {i > 0 && (i === used.length - 1 ? " and " : ", ")}
+          {u.label} {Math.round((u.cm / 2.54) * 10) / 10}″ ({Math.round(u.cm)} cm)
+        </span>
+      ))}
+      {" · "}
+      <Link href="/profile#measurements" className="text-ink underline underline-offset-4">
+        Edit
+      </Link>
+    </p>
   );
 }
 

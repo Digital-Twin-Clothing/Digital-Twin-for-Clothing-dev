@@ -7,7 +7,7 @@ vi.mock("@/lib/auth", () => ({ auth: authMock }));
 vi.mock("@/lib/db", () => ({ db: dbMock }));
 
 import { PUT } from "@/app/api/measurements/route";
-import { hasAnyMeasurement, parseMeasurements } from "@/lib/measurements";
+import { hasAnyMeasurement, measurementWarnings, measurementsUsedFor, parseMeasurements } from "@/lib/measurements";
 
 const put = (body: unknown) =>
   new Request("http://localhost:3000/api/measurements", {
@@ -48,6 +48,30 @@ describe("parseMeasurements", () => {
     expect(hasAnyMeasurement(null)).toBe(false);
     expect(hasAnyMeasurement({ chestCm: null, waistCm: null, hipCm: null })).toBe(false);
     expect(hasAnyMeasurement({ waistCm: 80 })).toBe(true);
+  });
+});
+
+describe("measurementWarnings", () => {
+  it("flags hips much smaller than the waist (a likely typo)", () => {
+    // The saved profile that prompted this: chest 50", waist 30", hips 24".
+    const w = measurementWarnings({ chestCm: 127, waistCm: 76.2, hipCm: 61 });
+    expect(w.some((x) => /hips are much smaller/.test(x))).toBe(true);
+    expect(w.some((x) => /chest is a lot bigger/.test(x))).toBe(true);
+  });
+
+  it("says nothing for ordinary measurements, or when some are missing", () => {
+    expect(measurementWarnings({ chestCm: 100, waistCm: 84, hipCm: 99 })).toEqual([]);
+    expect(measurementWarnings({ chestCm: 90, waistCm: 72, hipCm: 98 })).toEqual([]);
+    expect(measurementWarnings({ waistCm: 80 })).toEqual([]);
+  });
+});
+
+describe("measurementsUsedFor", () => {
+  const m = { chestCm: 100, waistCm: 84, hipCm: 99 };
+  it("lists the measurements a recommendation is based on", () => {
+    expect(measurementsUsedFor("Outerwear", m)).toEqual([{ label: "chest", cm: 100 }]);
+    expect(measurementsUsedFor("Pants", m)).toEqual([{ label: "waist", cm: 84 }, { label: "hips", cm: 99 }]);
+    expect(measurementsUsedFor("Dresses", { chestCm: 90 })).toEqual([{ label: "chest", cm: 90 }]);
   });
 });
 

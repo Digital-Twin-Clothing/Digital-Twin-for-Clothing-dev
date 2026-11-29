@@ -118,6 +118,26 @@ describe("photo mapping", () => {
   });
 });
 
+describe("shoulder caps", () => {
+  it("read a spread of the photo instead of one spot (no smeared shoulders)", () => {
+    const spec = REPLICAS["ald-porsche-racing-polo"];
+    const tex = (name: string) => Object.assign(new THREE.Texture(), { name });
+    const g = buildOutfit(asset, shape, "male", {
+      type: "Shirts", color: "#000", spec: {}, actual: { chest: 44, bodyLength: 28, sleeveLength: 19 },
+      photos: { front: { texture: tex("front"), map: spec.front.map }, back: { texture: tex("back"), map: spec.back!.map } },
+    });
+    const front = g.getObjectByName("garment-front") as THREE.Mesh;
+    const pos = front.geometry.getAttribute("position"), uv = front.geometry.getAttribute("uv");
+    const S = shape.joint("r-shoulder");
+    const us: number[] = [], vs: number[] = [];
+    for (let i = 0; i < pos.count; i++) {
+      if (Math.abs(pos.getX(i) - S[0]) < 0.05 && pos.getY(i) > S[1] - 0.02) (us.push(uv.getX(i)), vs.push(uv.getY(i)));
+    }
+    expect(us.length).toBeGreaterThan(5);
+    expect(Math.max(...us) - Math.min(...us) + Math.max(...vs) - Math.min(...vs)).toBeGreaterThan(0.06);
+  });
+});
+
 describe("fillBackground", () => {
   it("paints background next to the garment in the garment's colour and leaves the garment alone", () => {
     const w = 20, h = 20;
@@ -127,8 +147,15 @@ describe("fillBackground", () => {
       const garment = x >= 6 && x < 14 && y >= 6 && y < 14;
       data.set(garment ? [20, 90, 60, 255] : [246, 246, 246, 255], i);
     }
-    fillBackground(data, w, h);
+    const snap = fillBackground(data, w, h);
     expect(Array.from(data.slice((10 * w + 10) * 4, (10 * w + 10) * 4 + 3))).toEqual([20, 90, 60]); // garment kept
+    // snap leaves garment points alone and moves background points onto the garment
+    expect(snap(0.5, 0.5)).toEqual([0.5, 0.5]);
+    const [u, v] = snap(0.05, 0.05);
+    expect(u).toBeGreaterThanOrEqual(6 / w);
+    expect(u).toBeLessThan(14 / w);
+    expect(v).toBeGreaterThanOrEqual(6 / h);
+    expect(v).toBeLessThan(14 / h);
     expect(Array.from(data.slice((10 * w + 4) * 4, (10 * w + 4) * 4 + 3))).toEqual([20, 90, 60]); // background filled
     expect(Array.from(data.slice(0, 3))).toEqual([20, 90, 60]); // even the far corner
   });
