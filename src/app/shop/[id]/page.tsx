@@ -1,13 +1,31 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getProduct, getSuggested } from "@/lib/shop";
-import { ProductDetail } from "./ProductDetail";
+import { getCurrentUser } from "@/lib/auth-helpers";
+import { getMeasurements } from "@/lib/body-profile";
+import { recommendSize, type FitResult } from "@/lib/fit";
+import { ProductDetail, type FitInfo } from "./ProductDetail";
+
+/** The size recommendation for this shopper, or why there is none. Never breaks the page. */
+async function fitFor(product: Parameters<typeof recommendSize>[0]): Promise<FitInfo> {
+  const user = await getCurrentUser();
+  if (!user?.id) return { state: "signed-out" };
+  try {
+    const m = await getMeasurements(user.id);
+    if (!m) return { state: "no-measurements" };
+    const result: FitResult = recommendSize(product, m);
+    return { state: "result", result };
+  } catch (error) {
+    console.error("Size recommendation error:", error);
+    return { state: "unavailable" };
+  }
+}
 
 export default async function ProductPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const product = await getProduct(id);
   if (!product) notFound();
-  const suggested = await getSuggested(product);
+  const [suggested, fit] = await Promise.all([getSuggested(product), fitFor(product)]);
 
   return (
     <div className="min-h-screen bg-bg">
@@ -18,7 +36,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
         >
           ← Back to shop
         </Link>
-        <ProductDetail key={product.id} product={product} />
+        <ProductDetail key={product.id} product={product} fit={fit} />
 
         <section className="mt-24">
           <h2 className="mb-8 font-serif text-3xl text-ink">You may also like</h2>

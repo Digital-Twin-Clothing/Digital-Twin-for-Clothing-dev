@@ -1,11 +1,93 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import type { Product } from "@/lib/shop";
+import type { Dim, FitResult } from "@/lib/fit";
 
-export function ProductDetail({ product }: { product: Product }) {
+export type FitInfo =
+  | { state: "signed-out" }
+  | { state: "no-measurements" }
+  | { state: "unavailable" }
+  | { state: "result"; result: FitResult };
+
+const DIM_WORD: Record<Dim, string> = { chest: "chest", waist: "waist", hip: "hips" };
+
+const BASIS = {
+  label: "Matched to the measurement in the size label.",
+  standard: "Based on a standard US size chart. This brand's own chart may differ.",
+};
+
+function FitBox({ fit, brand }: { fit: FitInfo; brand: string }) {
+  let body: React.ReactNode;
+  if (fit.state === "signed-out") {
+    body = (
+      <p className="text-mute">
+        <Link href="/login" className="text-ink underline underline-offset-4">
+          Sign in
+        </Link>{" "}
+        and add your measurements to see your size.
+      </p>
+    );
+  } else if (fit.state === "no-measurements") {
+    body = (
+      <p className="text-mute">
+        <Link href="/profile#measurements" className="text-ink underline underline-offset-4">
+          Add your measurements
+        </Link>{" "}
+        to see which size should fit you.
+      </p>
+    );
+  } else if (fit.state === "unavailable") {
+    body = <p className="text-mute">Size recommendations are unavailable right now.</p>;
+  } else {
+    const r = fit.result;
+    if (r.kind === "recommended") {
+      body = (
+        <>
+          <p className="text-ink">
+            Recommended size: <span className="font-semibold">{r.size}</span>
+          </p>
+          {r.notes.map((n) => (
+            <p key={n} className="mt-1 text-mute">
+              {n}
+            </p>
+          ))}
+          <p className="mt-2 text-xs text-mute">{BASIS[r.source]}</p>
+        </>
+      );
+    } else if (r.kind === "too-small") {
+      body = (
+        <>
+          <p className="text-ink">The largest size in stock may be too small for you.</p>
+          <p className="mt-2 text-xs text-mute">{BASIS[r.source]}</p>
+        </>
+      );
+    } else if (r.kind === "need") {
+      body = (
+        <p className="text-mute">
+          <Link href="/profile#measurements" className="text-ink underline underline-offset-4">
+            Add your {r.missing.map((d) => DIM_WORD[d]).join(" and ")} measurement
+          </Link>{" "}
+          to see your size for this item.
+        </p>
+      );
+    } else {
+      body = <p className="text-mute">We don&apos;t have size information for this {brand} item yet.</p>;
+    }
+  }
+  return (
+    <div className="mb-4 rounded-xl border border-line bg-card px-4 py-3 text-sm" aria-live="polite">
+      <p className="mb-1 text-xs font-medium uppercase tracking-wide text-mute">Your size</p>
+      {body}
+    </div>
+  );
+}
+
+export function ProductDetail({ product, fit }: { product: Product; fit: FitInfo }) {
   const [imgIndex, setImgIndex] = useState(0);
   const [size, setSize] = useState<string | null>(null);
+  const recommended = fit.state === "result" && fit.result.kind === "recommended" ? fit.result.size : null;
 
   const rows = [
     ["Category", product.type],
@@ -56,18 +138,27 @@ export function ProductDetail({ product }: { product: Product }) {
             <h2 className="text-sm font-medium text-ink">Size</h2>
             <span className="text-sm text-mute">{size ? `Selected: ${size}` : "Select a size"}</span>
           </div>
+          <FitBox fit={fit} brand={product.brand} />
           <div className="flex flex-wrap gap-2" role="group" aria-label="Size">
             {product.sizes.map((s) => (
               <button
                 key={s}
                 onClick={() => setSize(s)}
                 aria-pressed={size === s}
+                aria-label={s === recommended ? `${s} (recommended for you)` : undefined}
                 className={
-                  "min-w-14 rounded-lg border px-4 py-2.5 text-sm transition-colors " +
-                  (size === s ? "border-ink bg-ink text-bg" : "border-line text-ink hover:border-ink")
+                  "relative min-w-14 rounded-lg border px-4 py-2.5 text-sm transition-colors " +
+                  (size === s
+                    ? "border-ink bg-ink text-bg"
+                    : s === recommended
+                      ? "border-ink border-dashed text-ink"
+                      : "border-line text-ink hover:border-ink")
                 }
               >
                 {s}
+                {s === recommended && (
+                  <span className="absolute -right-1.5 -top-1.5 h-3 w-3 rounded-full border-2 border-bg bg-ink" aria-hidden />
+                )}
               </button>
             ))}
           </div>

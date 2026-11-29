@@ -23,6 +23,8 @@ export type Product = {
   materials: string | null;
   brand: string;
   type: ClothingType;
+  /** Whose size chart applies; null when the store does not say. */
+  gender: "men" | "women" | null;
   sizes: string[];
   /** Link to the product on the original store. */
   url: string;
@@ -66,6 +68,14 @@ const RULES: [RegExp, ClothingType][] = [
   [/shirt|woven|button|polo|henley/i, "Shirts"],
   [/top|tank|crop|bandeau|blouse|cami|corset|ss |ls |sleeveless/i, "Tops"],
 ];
+
+/** Stores mark this in the product type ("Womens>Apparel>…") or the tags ("WOMENS", "MENS"). */
+export function genderOf(p: Pick<ShopifyProduct, "product_type" | "tags">): "men" | "women" | null {
+  const text = `${p.product_type} ${Array.isArray(p.tags) ? p.tags.join(" ") : p.tags}`;
+  if (/\bwom[ae]n'?s?\b/i.test(text)) return "women";
+  if (/\bm[ae]n'?s?\b/i.test(text)) return "men";
+  return null;
+}
 
 function classify(p: ShopifyProduct): ClothingType | null {
   const text = `${p.product_type} ${p.title}`;
@@ -132,6 +142,7 @@ function normalize(p: ShopifyProduct, store: { key: string; domain: string }): P
     materials: extractMaterials(text),
     brand: p.vendor,
     type,
+    gender: genderOf(p),
     sizes,
     url: `https://${store.domain}/products/${p.handle}`,
   };
@@ -169,7 +180,7 @@ async function loadProducts(): Promise<Product[]> {
   return mixed;
 }
 
-export const getProducts = unstable_cache(loadProducts, ["shop-products-v1"], { revalidate: 3600 });
+export const getProducts = unstable_cache(loadProducts, ["shop-products-v2"], { revalidate: 3600 });
 
 export async function getProduct(id: string): Promise<Product | undefined> {
   return (await getProducts()).find((p) => p.id === id);

@@ -3,8 +3,20 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth-helpers";
 import { db } from "@/lib/db";
 import { formatHeight } from "@/lib/height";
-import { modelState } from "@/lib/avatar-model";
+import { modelState, type ModelState } from "@/lib/avatar-model";
+import { getMeasurements } from "@/lib/body-profile";
 import { ModelViewer } from "@/components/profile/ModelViewer";
+import { Mannequin } from "@/components/profile/Mannequin";
+import { MeasurementsForm } from "@/components/profile/MeasurementsForm";
+
+const DEFAULT_HEIGHT_CM = 170;
+
+const STAND_IN_NOTE: Record<Exclude<ModelState, "ready">, string> = {
+  none: "This is a stand-in body built from your height and measurements. Upload photos to get a model made from you.",
+  waiting: "This is a stand-in body. Your photos are in, and your own 3D model will replace it when it's built.",
+  processing: "This is a stand-in body. Your own 3D model is being built and will replace it when it's ready.",
+  failed: "This is a stand-in body. We couldn't build a model from your photos. Try uploading clearer photos.",
+};
 
 const SLOTS = [
   ["front", "Front"],
@@ -22,6 +34,8 @@ export default async function ProfilePage() {
   const hasPhotos = SLOTS.some(([slot]) => photos[slot]);
   const updatedAt: Date | undefined = record?.updatedAt;
   const model = modelState(record);
+  const heightCm: number | undefined = typeof record?.heightCm === "number" ? record.heightCm : undefined;
+  const measurements = await getMeasurements(user.id);
 
   return (
     <div className="min-h-screen bg-bg">
@@ -48,27 +62,27 @@ export default async function ProfilePage() {
           )}
         </div>
 
-        {model !== "none" && (
-          <div className="mb-10">
-            <h2 className="mb-4 font-serif text-2xl text-ink">Your 3D model</h2>
-            <div className="overflow-hidden rounded-2xl border border-line bg-card">
-              {model === "ready" ? (
-                <ModelViewer
-                  src={`/api/avatar-model?v=${updatedAt?.getTime() ?? 0}`}
-                  alt="Your 3D body model"
-                />
-              ) : model === "failed" ? (
-                <p className="p-8 text-mute">
-                  We couldn&apos;t build your model from these photos. Try uploading clearer photos.
+        <div className="mb-10">
+          <h2 className="mb-4 font-serif text-2xl text-ink">Your 3D model</h2>
+          <div className="overflow-hidden rounded-2xl border border-line bg-card">
+            {model === "ready" ? (
+              <ModelViewer src={`/api/avatar-model?v=${updatedAt?.getTime() ?? 0}`} alt="Your 3D body model" />
+            ) : (
+              <>
+                <Mannequin heightCm={heightCm ?? DEFAULT_HEIGHT_CM} {...(measurements ?? {})} />
+                <p className="border-t border-line px-8 py-4 text-sm text-mute">
+                  {STAND_IN_NOTE[model]}
+                  {heightCm === undefined && ` It uses an average height (${DEFAULT_HEIGHT_CM} cm) until you upload photos with your height.`}
                 </p>
-              ) : (
-                <p className="p-8 text-mute">
-                  Building your 3D model… This can take a few minutes. Check back soon.
-                </p>
-              )}
-            </div>
+              </>
+            )}
           </div>
-        )}
+        </div>
+
+        <div id="measurements" className="mb-10 scroll-mt-24">
+          <h2 className="mb-4 font-serif text-2xl text-ink">Your measurements</h2>
+          <MeasurementsForm initial={measurements} />
+        </div>
 
         <div className="mb-6 flex items-end justify-between gap-4">
           <div>
@@ -76,7 +90,7 @@ export default async function ProfilePage() {
             {updatedAt && (
               <p className="mt-1 text-sm text-mute">
                 Last updated {updatedAt.toLocaleDateString("en-US", { dateStyle: "medium" })}
-                {record?.status !== "uploaded" && " · upload incomplete"}
+                {record?.status === "uploading" && " · upload incomplete"}
               </p>
             )}
           </div>

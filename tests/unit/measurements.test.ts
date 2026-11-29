@@ -1,0 +1,82 @@
+// Body measurements: validation (src/lib/measurements.ts) and PUT /api/measurements.
+import { describe, it, expect, vi, beforeEach } from "vitest";
+
+const authMock = vi.hoisted(() => vi.fn());
+const dbMock = vi.hoisted(() => ({ key: vi.fn((p: string[]) => p), save: vi.fn() }));
+vi.mock("@/lib/auth", () => ({ auth: authMock }));
+vi.mock("@/lib/db", () => ({ db: dbMock }));
+
+import { PUT } from "@/app/api/measurements/route";
+import { hasAnyMeasurement, parseMeasurements } from "@/lib/measurements";
+
+const put = (body: unknown) =>
+  new Request("http://localhost:3000/api/measurements", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: typeof body === "string" ? body : JSON.stringify(body),
+  });
+
+describe("parseMeasurements", () => {
+  it("accepts values in range and rounds to one decimal", () => {
+    expect(parseMeasurements({ chestCm: 96.54, waistCm: 80, hipCm: 100 })).toEqual({
+      ok: true,
+      value: { chestCm: 96.5, waistCm: 80, hipCm: 100 },
+    });
+  });
+
+  it("treats missing, empty or null values as not entered", () => {
+    expect(parseMeasurements({ chestCm: 96, waistCm: "" })).toEqual({
+      ok: true,
+      value: { chestCm: 96, waistCm: null, hipCm: null },
+    });
+  });
+
+  it("rejects impossible or non-numeric values with a readable message", () => {
+    expect(parseMeasurements({ waistCm: 20 })).toEqual({ ok: false, error: "Waist must be between 45 and 170 cm" });
+    expect(parseMeasurements({ hipCm: "100" })).toEqual({ ok: false, error: "Hips must be between 60 and 180 cm" });
+    expect(parseMeasurements({ chestCm: Number.NaN })).toMatchObject({ ok: false });
+    expect(parseMeasurements(null)).toMatchObject({ ok: false });
+  });
+
+  it("hasAnyMeasurement", () => {
+    expect(hasAnyMeasurement(null)).toBe(false);
+    expect(hasAnyMeasurement({ chestCm: null, waistCm: null, hipCm: null })).toBe(false);
+    expect(hasAnyMeasurement({ waistCm: 80 })).toBe(true);
+  });
+});
+
+describe("PUT /api/measurements", () => {
+  beforeEach(() => {
+    authMock.mockReset().mockResolvedValue({ user: { id: "u1" } });
+    dbMock.save.mockReset().mockResolvedValue(undefined);
+  });
+
+  it("rejects signed-out requests", async () => {
+    authMock.mockResolvedValue(null);
+    expect((await PUT(put({ waistCm: 80 }))).status).toBe(401);
+    expect(dbMock.save).not.toHaveBeenCalled();
+  });
+
+  it("rejects bad JSON and out-of-range values without saving", async () => {
+    expect((await PUT(put("{not json"))).status).toBe(400);
+    const res = await PUT(put({ waistCm: 500 }));
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toMatch(/waist/i);
+    expect(dbMock.save).not.toHaveBeenCalled();
+  });
+
+  it("saves to the signed-in user's own BodyProfile", async () => {
+    const res = await PUT(put({ chestCm: 96, waistCm: 80, hipCm: 100 }));
+    expect(res.status).toBe(200);
+    expect(dbMock.save).toHaveBeenCalledWith({
+      key: ["BodyProfile", "u1"],
+      data: expect.objectContaining({ chestCm: 96, waistCm: 80, hipCm: 100, updatedAt: expect.any(Date) }),
+    });
+  });
+
+  it("returns 500 if the database fails", async () => {
+    dbMock.save.mockRejectedValue(new Error("down"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect((await PUT(put({ waistCm: 80 }))).status).toBe(500);
+  });
+});
