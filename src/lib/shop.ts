@@ -266,7 +266,7 @@ async function loadProducts(): Promise<Product[]> {
   return mixed;
 }
 
-export const getProducts = unstable_cache(loadProducts, ["shop-products-v7"], { revalidate: 3600 });
+export const getProducts = unstable_cache(loadProducts, ["shop-products-v7", ...Object.keys(REPLICAS)], { revalidate: 3600 });
 
 export async function getProduct(id: string): Promise<Product | undefined> {
   return (await getProducts()).find((p) => p.id === id);

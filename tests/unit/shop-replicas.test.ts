@@ -28,16 +28,19 @@ describe("shop with replicas only", () => {
     vi.stubGlobal("fetch", vi.fn(async (url: string) => {
       urls.push(url);
       const page = Number(new URL(url).searchParams.get("page"));
+      // Page 1: something else plus the even-numbered replicas, page 2: the rest (reversed), page 3 never needed.
+      const even = handles.filter((_, i) => i % 2 === 0);
+      const odd = handles.filter((_, i) => i % 2 === 1).reverse();
       const products =
         page === 1
-          ? [product("some-other-tee", "Plain Tee"), product(handles[0], "Fleet Tee"), product(handles[2], "Barn Jacket")]
+          ? [product("some-other-tee", "Plain Tee"), ...even.map((h) => product(h, `Item ${h}`))]
           : page === 2
-            ? [product(handles[1], "Logo Hoodie"), product(handles[3], "Fleece Sweatpant"), product(handles[4], "Gym Short")]
-            : [];
+            ? odd.map((h) => product(h, `Item ${h}`))
+            : [product("late-item", "Late Item")];
       return new Response(JSON.stringify({ products }));
     }));
     const ps = await (getProducts as unknown as () => Promise<{ title: string; url: string }[]>)();
-    expect(ps.map((p) => p.title)).toEqual(["Fleet Tee", "Logo Hoodie", "Barn Jacket", "Fleece Sweatpant", "Gym Short"]);
+    expect(ps.map((p) => p.title)).toEqual(handles.map((h) => `Item ${h}`)); // replica order, nothing else
     expect(urls.filter((u) => u.includes("products.json?"))).toHaveLength(2);
   });
 
@@ -45,16 +48,17 @@ describe("shop with replicas only", () => {
     vi.stubGlobal("fetch", vi.fn(async (url: string) => {
       if (url.includes("products.json?")) {
         const page = Number(new URL(url).searchParams.get("page"));
-        return new Response(JSON.stringify({ products: page === 1 ? handles.slice(0, 4).map((h) => product(h, `Item ${h}`)) : [] }));
+        return new Response(JSON.stringify({ products: page === 1 ? handles.slice(0, -1).map((h) => product(h, `Item ${h}`)) : [] }));
       }
-      if (url.endsWith(`/products/${handles[4]}.json`)) {
-        return new Response(JSON.stringify({ product: product(handles[4], "Gym Short", undefined) }));
+      const last = handles.at(-1)!;
+      if (url.endsWith(`/products/${last}.json`)) {
+        return new Response(JSON.stringify({ product: product(last, "Fetched Directly Tee", undefined) }));
       }
       return new Response("not found", { status: 404 });
     }));
     const ps = await (getProducts as unknown as () => Promise<{ title: string; sizes: string[] }[]>)();
-    expect(ps).toHaveLength(5);
-    expect(ps.at(-1)).toMatchObject({ title: "Gym Short", sizes: ["S", "M", "L"] });
+    expect(ps).toHaveLength(handles.length);
+    expect(ps.at(-1)).toMatchObject({ title: "Fetched Directly Tee", sizes: ["S", "M", "L"] });
   });
 
   it("still shows the other replicas if one can't be fetched at all", async () => {
@@ -65,6 +69,6 @@ describe("shop with replicas only", () => {
       if (url.includes("products.json?")) return new Response(JSON.stringify({ products: [] }));
       return new Response("not found", { status: 404 });
     }));
-    expect(await (getProducts as unknown as () => Promise<unknown[]>)()).toHaveLength(4);
+    expect(await (getProducts as unknown as () => Promise<unknown[]>)()).toHaveLength(handles.length - 1);
   });
 });
