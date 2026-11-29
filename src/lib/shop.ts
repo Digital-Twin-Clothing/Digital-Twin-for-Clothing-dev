@@ -1,5 +1,6 @@
 import { unstable_cache } from "next/cache";
 import { parseGarmentChart, withoutTables, type GarmentChart } from "@/lib/garment-chart";
+import { REPLICAS } from "@/lib/replicas";
 
 export type ClothingType =
   | "T-Shirts"
@@ -44,7 +45,8 @@ type ShopifyProduct = {
   product_type: string;
   tags: string[] | string;
   options: { name: string; values: string[] }[];
-  variants: { price: string; available: boolean; option1: string | null; option2: string | null; option3: string | null }[];
+  /** `available` is missing from single-product responses; treat that as in stock. */
+  variants: { price: string; available?: boolean; option1: string | null; option2: string | null; option3: string | null }[];
   images: { src: string }[];
 };
 
@@ -58,6 +60,8 @@ type Store = {
   onlyMeasured?: boolean;
   /** Most products to keep from this store (default MAX_PER_STORE). */
   max?: number;
+  /** Only these products (by handle), in this order. */
+  handles?: string[];
 };
 
 const STORES: Store[] = [
@@ -67,7 +71,8 @@ const STORES: Store[] = [
   // { key: "fn", domain: "fashionnova.com", pages: 2 },
   // { key: "ts", domain: "taylorstitch.com", pages: 1 },
   // Publishes per-size garment measurements; untagged items are menswear.
-  { key: "ald", domain: "aimeleondore.com", pages: 6, defaultGender: "men", onlyMeasured: true, max: 400 },
+  // Only the items we have calibrated 3D replicas for (see src/lib/replicas.ts).
+  { key: "ald", domain: "aimeleondore.com", pages: 8, defaultGender: "men", handles: Object.keys(REPLICAS) },
 ];
 
 const MAX_PER_STORE = 130;
@@ -169,7 +174,7 @@ function normalize(p: ShopifyProduct, store: Store): Product | null {
   if (!type || p.images.length === 0) return null;
 
   const idx = p.options.findIndex((o) => /size/i.test(o.name));
-  const available = p.variants.filter((v) => v.available);
+  const available = p.variants.filter((v) => v.available !== false);
   if (available.length === 0) return null;
 
   const sizeOf = (v: ShopifyProduct["variants"][number]) => (idx === 0 ? v.option1 : idx === 1 ? v.option2 : idx === 2 ? v.option3 : null);
@@ -208,24 +213,44 @@ function normalize(p: ShopifyProduct, store: Store): Product | null {
   };
 }
 
+const HEADERS = { "User-Agent": "Mozilla/5.0 (compatible; digital-twins-shop/0.1)" };
+
+async function fetchJson<T>(url: string): Promise<T | null> {
+  try {
+    const res = await fetch(url, { headers: HEADERS, cache: "no-store", signal: AbortSignal.timeout(15000) });
+    return res.ok ? ((await res.json()) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
 async function fetchStore(store: Store): Promise<Product[]> {
+  const wanted = store.handles ? new Set(store.handles) : null;
+  const found = new Map<string, ShopifyProduct>();
   const out: Product[] = [];
   for (let page = 1; page <= store.pages; page++) {
-    try {
-      const res = await fetch(`https://${store.domain}/products.json?limit=100&page=${page}`, {
-        headers: { "User-Agent": "Mozilla/5.0 (compatible; digital-twins-shop/0.1)" },
-        cache: "no-store",
-        signal: AbortSignal.timeout(15000),
-      });
-      if (!res.ok) break;
-      const data = (await res.json()) as { products: ShopifyProduct[] };
-      for (const p of data.products) {
-        const n = normalize(p, store);
-        if (n) out.push(n);
+    const data = await fetchJson<{ products: (ShopifyProduct & { handle: string })[] }>(
+      `https://${store.domain}/products.json?limit=${wanted ? 250 : 100}&page=${page}`,
+    );
+    if (!data?.products.length) break;
+    for (const p of data.products) {
+      if (wanted) {
+        if (wanted.has(p.handle)) found.set(p.handle, p);
+        continue;
       }
-    } catch {
-      break;
+      const n = normalize(p, store);
+      if (n) out.push(n);
     }
+    if (wanted && found.size === wanted.size) break; // got them all, stop early
+  }
+  if (wanted) {
+    // Anything not in the catalogue pages is fetched directly (sizes then show without stock info).
+    for (const handle of store.handles!) {
+      const p = found.get(handle) ?? (await fetchJson<{ product: ShopifyProduct }>(`https://${store.domain}/products/${handle}.json`))?.product;
+      const n = p && normalize(p, store);
+      if (n) out.push(n);
+    }
+    return out;
   }
   const kept = store.onlyMeasured ? out.filter((p) => p.garment) : out;
   return kept.slice(0, store.max ?? MAX_PER_STORE);
@@ -241,7 +266,7 @@ async function loadProducts(): Promise<Product[]> {
   return mixed;
 }
 
-export const getProducts = unstable_cache(loadProducts, ["shop-products-v6"], { revalidate: 3600 });
+export const getProducts = unstable_cache(loadProducts, ["shop-products-v7"], { revalidate: 3600 });
 
 export async function getProduct(id: string): Promise<Product | undefined> {
   return (await getProducts()).find((p) => p.id === id);

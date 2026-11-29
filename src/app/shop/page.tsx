@@ -17,7 +17,9 @@ export default async function ShopPage() {
           ← Back to home
         </Link>
         <h1 className="text-4xl font-serif text-ink mb-3">Shop</h1>
-        <p className="text-mute mb-10">Clothing from multiple online stores, in one place.</p>
+        <p className="text-mute mb-10">
+          Every piece here has a 3D replica, made from its real photos and measurements. Try it on your own body.
+        </p>
         <ShopGrid products={products} />
       </div>
     </div>
