@@ -1,12 +1,17 @@
 """
 Validate a twin produced by create_twin.py (needs only numpy).
 
-    python validate_twin.py <job_dir> [--joints fused_body_joints.json]
+    python validate_twin.py <job_dir> [--joints <joints.json>]
+
+<job_dir> must contain body.glb and body.json from create_twin.py. Joint heights are
+printed from body.json's "skeleton" when present; --joints is only for older jobs
+(a JSON file of the form {"joints": {"pelvis": [x, y, z], ...}}).
 
 Checks body.glb (glTF 2.0 container, finite vertices, SMPL-X topology, Y-up,
 meters, height = user height) and body.json (schema, 16 finite betas), and
 re-measures waist and hips from the mesh itself.
 """
+import argparse
 import json
 import math
 import struct
@@ -171,8 +176,12 @@ def main(job_dir, joints_path=None):
               f"independent re-measurement {girth:.1f} cm; slice loops {len(loops)}")
         check(len(loops) == 1, f"{name} slice is one closed loop (no arms/legs cut)")
         check(abs(girth - reported) < 0.5, f"{name}: reported value matches independent re-measurement")
+    joints = None
     if joints_path:
         joints = json.load(open(joints_path))["joints"]
+    elif "skeleton" in body:
+        joints = dict(zip(body["skeleton"]["joint_names"], body["skeleton"]["positions_m"]))
+    if joints:
         for jn in ("pelvis", "left_hip", "spine1", "spine2"):
             print(f"INFO joint {jn}: {joints[jn][1] - floor:.3f} m above floor")
     # girth profile, so a reviewer can see where the narrowest/widest torso slices are
@@ -187,6 +196,10 @@ def main(job_dir, joints_path=None):
 
 
 if __name__ == "__main__":
-    args = sys.argv[1:]
-    jp = args[args.index("--joints") + 1] if "--joints" in args else None
-    sys.exit(0 if main(args[0], jp) else 1)
+    parser = argparse.ArgumentParser(
+        description="Validate body.glb and body.json in a create_twin.py job folder (needs only numpy).")
+    parser.add_argument("job_dir", help="job folder containing body.glb and body.json")
+    parser.add_argument("--joints", metavar="JOINTS_JSON",
+                        help='optional {"joints": {name: [x, y, z]}} file for jobs made before body.json had "skeleton"')
+    args = parser.parse_args()
+    sys.exit(0 if main(args.job_dir, args.joints) else 1)

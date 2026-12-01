@@ -236,7 +236,12 @@ def _create_twin(job_dir):
 # If this script is run directly, create a twin from the job directory given on the command line
 if __name__ == "__main__":
     # Usage: python create_twin.py jobs/test_job
-    result = create_twin(sys.argv[1])
+    import argparse
+    parser = argparse.ArgumentParser(description="Create body.glb and body.json from a job folder "
+                                     "(front/back/left/right photos + user_input.json with height_cm).")
+    parser.add_argument("job_dir", help="job folder, e.g. jobs/test_job")
+    args = parser.parse_args()
+    result = create_twin(args.job_dir)
     print("Status:", result["status"])
     if result["status"] == "done":
         print("Estimated waist (cm):", result["estimated"]["waist_cm"])
