@@ -27,10 +27,14 @@ export async function POST(request: Request) {
     // New account, or a previous signup that was never verified: (re)send the link.
     const user = existing ?? (await createUser(email, password, name));
     const token = await createVerificationToken(user.email);
-    await sendVerificationEmail(user.email, user.name, token);
+    const devVerificationUrl = await sendVerificationEmail(user.email, user.name, token);
 
     return NextResponse.json(
-      { message: "Check your email to verify your account.", email: user.email },
+      {
+        message: "Check your email to verify your account.",
+        email: user.email,
+        ...(typeof devVerificationUrl === "string" ? { devVerificationUrl } : {}),
+      },
       { status: 201 },
     );
   } catch (error) {

@@ -9,8 +9,6 @@ import { useAuth } from "@/hooks/useAuth";
 
 const LINKS = [
   { href: "#how", label: "How it works" },
-  { href: "#fit", label: "Fit" },
-  { href: "#garments", label: "Garments" },
 ];
 
 /** Fixed nav that hides while scrolling down, plus a thin scroll-progress bar. */
@@ -56,6 +54,9 @@ export function Nav() {
               {l.label}
             </a>
           ))}
+          <Link href="/try-on" className="nav-link">
+            Try on 3D
+          </Link>
           <Link href="/shop" className="nav-link">
             Shop
           </Link>

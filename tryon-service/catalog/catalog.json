@@ -1,0 +1,865 @@
+{
+  "schema_version": "1.2.0",
+  "rig_version": "smplx_v1.2",
+  "garment_count": 10,
+  "total_size_variants": 40,
+  "garments": [
+    {
+      "garment_id": "classic-leather-jacket",
+      "name": "Moto Leather Jacket",
+      "brand_style": "AllSaints Studio",
+      "shop_type": "Outerwear",
+      "price": 248.0,
+      "description": "Structured full-grain leather moto jacket with metal zip hardware, notched lapels, and tailored shoulder seams.",
+      "category": "top",
+      "rest_pose": "t_pose",
+      "flatten_root_transform": true,
+      "source_license": "MIT (TechAngelX/softwear)",
+      "rig_version": "smplx_v1.2",
+      "skeleton_joints": 22,
+      "fabric_type": "100% Full-Grain Lambskin Leather",
+      "fabric_stretch_pct": {
+        "warp": 1.0,
+        "weft": 2.0
+      },
+      "thickness_mm": 2.2,
+      "ease_cm": {
+        "chest": 5.5,
+        "waist": 5.0
+      },
+      "color_hex": "#232528",
+      "sizes": [
+        "S",
+        "M",
+        "L",
+        "XL"
+      ],
+      "variants": {
+        "S": {
+          "size": "S",
+          "size_scale": 0.92,
+          "glb_path": "catalog/garments/classic-leather-jacket/classic-leather-jacket_M.glb",
+          "glb_size_kb": 1666.4,
+          "vertex_count": 16171,
+          "face_count": 14049,
+          "measurements_cm": {
+            "chest_cm": 94.6,
+            "waist_cm": 88.6,
+            "shoulder_cm": 46.0,
+            "body_length_cm": 63.6
+          }
+        },
+        "M": {
+          "size": "M",
+          "size_scale": 1.0,
+          "glb_path": "catalog/garments/classic-leather-jacket/classic-leather-jacket_M.glb",
+          "glb_size_kb": 1666.4,
+          "vertex_count": 16171,
+          "face_count": 14049,
+          "measurements_cm": {
+            "chest_cm": 102.8,
+            "waist_cm": 96.3,
+            "shoulder_cm": 50.0,
+            "body_length_cm": 64.9
+          }
+        },
+        "L": {
+          "size": "L",
+          "size_scale": 1.09,
+          "glb_path": "catalog/garments/classic-leather-jacket/classic-leather-jacket_M.glb",
+          "glb_size_kb": 1666.4,
+          "vertex_count": 16171,
+          "face_count": 14049,
+          "measurements_cm": {
+            "chest_cm": 112.1,
+            "waist_cm": 105.0,
+            "shoulder_cm": 54.5,
+            "body_length_cm": 66.4
+          }
+        },
+        "XL": {
+          "size": "XL",
+          "size_scale": 1.18,
+          "glb_path": "catalog/garments/classic-leather-jacket/classic-leather-jacket_M.glb",
+          "glb_size_kb": 1666.4,
+          "vertex_count": 16171,
+          "face_count": 14049,
+          "measurements_cm": {
+            "chest_cm": 121.3,
+            "waist_cm": 113.6,
+            "shoulder_cm": 59.0,
+            "body_length_cm": 67.8
+          }
+        }
+      }
+    },
+    {
+      "garment_id": "tailored-suit-blazer",
+      "name": "Tailored Wool Suit Blazer",
+      "brand_style": "Theory Menswear",
+      "shop_type": "Outerwear",
+      "price": 295.0,
+      "description": "Single-breasted two-button wool suit jacket with structured shoulders, notched lapel, and welt pockets.",
+      "category": "top",
+      "rest_pose": "t_pose",
+      "flatten_root_transform": true,
+      "source_license": "MIT (TechAngelX/softwear)",
+      "rig_version": "smplx_v1.2",
+      "skeleton_joints": 22,
+      "fabric_type": "100% Virgin Wool Gabardine",
+      "fabric_stretch_pct": {
+        "warp": 1.0,
+        "weft": 2.5
+      },
+      "thickness_mm": 2.0,
+      "ease_cm": {
+        "chest": 5.0,
+        "waist": 4.5
+      },
+      "color_hex": "#2D333D",
+      "sizes": [
+        "S",
+        "M",
+        "L",
+        "XL"
+      ],
+      "variants": {
+        "S": {
+          "size": "S",
+          "size_scale": 0.92,
+          "glb_path": "catalog/garments/tailored-suit-blazer/tailored-suit-blazer_M.glb",
+          "glb_size_kb": 502.6,
+          "vertex_count": 4266,
+          "face_count": 6055,
+          "measurements_cm": {
+            "chest_cm": 88.3,
+            "waist_cm": 82.2,
+            "shoulder_cm": 46.0,
+            "body_length_cm": 67.1
+          }
+        },
+        "M": {
+          "size": "M",
+          "size_scale": 1.0,
+          "glb_path": "catalog/garments/tailored-suit-blazer/tailored-suit-blazer_M.glb",
+          "glb_size_kb": 502.6,
+          "vertex_count": 4266,
+          "face_count": 6055,
+          "measurements_cm": {
+            "chest_cm": 96.0,
+            "waist_cm": 89.4,
+            "shoulder_cm": 50.0,
+            "body_length_cm": 68.5
+          }
+        },
+        "L": {
+          "size": "L",
+          "size_scale": 1.09,
+          "glb_path": "catalog/garments/tailored-suit-blazer/tailored-suit-blazer_M.glb",
+          "glb_size_kb": 502.6,
+          "vertex_count": 4266,
+          "face_count": 6055,
+          "measurements_cm": {
+            "chest_cm": 104.6,
+            "waist_cm": 97.4,
+            "shoulder_cm": 54.5,
+            "body_length_cm": 70.0
+          }
+        },
+        "XL": {
+          "size": "XL",
+          "size_scale": 1.18,
+          "glb_path": "catalog/garments/tailored-suit-blazer/tailored-suit-blazer_M.glb",
+          "glb_size_kb": 502.6,
+          "vertex_count": 4266,
+          "face_count": 6055,
+          "measurements_cm": {
+            "chest_cm": 113.3,
+            "waist_cm": 105.5,
+            "shoulder_cm": 59.0,
+            "body_length_cm": 71.6
+          }
+        }
+      }
+    },
+    {
+      "garment_id": "suede-biker-jacket",
+      "name": "Suede Biker Jacket",
+      "brand_style": "Reiss Outerwear",
+      "shop_type": "Outerwear",
+      "price": 265.0,
+      "description": "Brushed suede biker jacket with asymmetric zip closure, snap-down lapels, and belted hem.",
+      "category": "top",
+      "rest_pose": "t_pose",
+      "flatten_root_transform": true,
+      "source_license": "MIT (TechAngelX/softwear)",
+      "rig_version": "smplx_v1.2",
+      "skeleton_joints": 22,
+      "fabric_type": "100% Brushed Calf Suede",
+      "fabric_stretch_pct": {
+        "warp": 1.0,
+        "weft": 2.0
+      },
+      "thickness_mm": 2.1,
+      "ease_cm": {
+        "chest": 4.5,
+        "waist": 4.0
+      },
+      "color_hex": "#7D5B46",
+      "sizes": [
+        "S",
+        "M",
+        "L",
+        "XL"
+      ],
+      "variants": {
+        "S": {
+          "size": "S",
+          "size_scale": 0.92,
+          "glb_path": "catalog/garments/suede-biker-jacket/suede-biker-jacket_M.glb",
+          "glb_size_kb": 1558.9,
+          "vertex_count": 14026,
+          "face_count": 16527,
+          "measurements_cm": {
+            "chest_cm": 81.0,
+            "waist_cm": 64.6,
+            "shoulder_cm": 40.5,
+            "body_length_cm": 59.8
+          }
+        },
+        "M": {
+          "size": "M",
+          "size_scale": 1.0,
+          "glb_path": "catalog/garments/suede-biker-jacket/suede-biker-jacket_M.glb",
+          "glb_size_kb": 1558.9,
+          "vertex_count": 14026,
+          "face_count": 16527,
+          "measurements_cm": {
+            "chest_cm": 88.0,
+            "waist_cm": 70.2,
+            "shoulder_cm": 44.0,
+            "body_length_cm": 61.0
+          }
+        },
+        "L": {
+          "size": "L",
+          "size_scale": 1.09,
+          "glb_path": "catalog/garments/suede-biker-jacket/suede-biker-jacket_M.glb",
+          "glb_size_kb": 1558.9,
+          "vertex_count": 14026,
+          "face_count": 16527,
+          "measurements_cm": {
+            "chest_cm": 95.9,
+            "waist_cm": 76.5,
+            "shoulder_cm": 48.0,
+            "body_length_cm": 62.4
+          }
+        },
+        "XL": {
+          "size": "XL",
+          "size_scale": 1.18,
+          "glb_path": "catalog/garments/suede-biker-jacket/suede-biker-jacket_M.glb",
+          "glb_size_kb": 1558.9,
+          "vertex_count": 14026,
+          "face_count": 16527,
+          "measurements_cm": {
+            "chest_cm": 103.8,
+            "waist_cm": 82.8,
+            "shoulder_cm": 51.9,
+            "body_length_cm": 63.7
+          }
+        }
+      }
+    },
+    {
+      "garment_id": "smart-button-shirt",
+      "name": "Smart Poplin Button-Down",
+      "brand_style": "Taylor Stitch Essential",
+      "shop_type": "Shirts",
+      "price": 118.0,
+      "description": "Crisp long-sleeve button-down dress shirt with classic point collar, barrel cuffs, and curved shirttail hem.",
+      "category": "top",
+      "rest_pose": "t_pose",
+      "flatten_root_transform": true,
+      "source_license": "MIT (TechAngelX/softwear)",
+      "rig_version": "smplx_v1.2",
+      "skeleton_joints": 22,
+      "fabric_type": "100% Organic Cotton Poplin",
+      "fabric_stretch_pct": {
+        "warp": 1.5,
+        "weft": 3.0
+      },
+      "thickness_mm": 1.1,
+      "ease_cm": {
+        "chest": 4.5,
+        "waist": 4.5
+      },
+      "color_hex": "#DCE3EC",
+      "sizes": [
+        "S",
+        "M",
+        "L",
+        "XL"
+      ],
+      "variants": {
+        "S": {
+          "size": "S",
+          "size_scale": 0.92,
+          "glb_path": "catalog/garments/smart-button-shirt/smart-button-shirt_M.glb",
+          "glb_size_kb": 1673.9,
+          "vertex_count": 16859,
+          "face_count": 23653,
+          "measurements_cm": {
+            "chest_cm": 85.7,
+            "waist_cm": 77.1,
+            "shoulder_cm": 46.0,
+            "body_length_cm": 69.1
+          }
+        },
+        "M": {
+          "size": "M",
+          "size_scale": 1.0,
+          "glb_path": "catalog/garments/smart-button-shirt/smart-button-shirt_M.glb",
+          "glb_size_kb": 1673.9,
+          "vertex_count": 16859,
+          "face_count": 23653,
+          "measurements_cm": {
+            "chest_cm": 93.2,
+            "waist_cm": 83.8,
+            "shoulder_cm": 50.0,
+            "body_length_cm": 70.5
+          }
+        },
+        "L": {
+          "size": "L",
+          "size_scale": 1.09,
+          "glb_path": "catalog/garments/smart-button-shirt/smart-button-shirt_M.glb",
+          "glb_size_kb": 1673.9,
+          "vertex_count": 16859,
+          "face_count": 23653,
+          "measurements_cm": {
+            "chest_cm": 101.6,
+            "waist_cm": 91.3,
+            "shoulder_cm": 54.5,
+            "body_length_cm": 72.1
+          }
+        },
+        "XL": {
+          "size": "XL",
+          "size_scale": 1.18,
+          "glb_path": "catalog/garments/smart-button-shirt/smart-button-shirt_M.glb",
+          "glb_size_kb": 1673.9,
+          "vertex_count": 16859,
+          "face_count": 23653,
+          "measurements_cm": {
+            "chest_cm": 110.0,
+            "waist_cm": 98.9,
+            "shoulder_cm": 59.0,
+            "body_length_cm": 73.7
+          }
+        }
+      }
+    },
+    {
+      "garment_id": "classic-pique-polo",
+      "name": "Classic Pique Polo Shirt",
+      "brand_style": "Lacoste Heritage",
+      "shop_type": "Shirts",
+      "price": 78.0,
+      "description": "Breathable cotton pique polo with ribbed knit collar, two-button placket, and short cuffed sleeves.",
+      "category": "top",
+      "rest_pose": "t_pose",
+      "flatten_root_transform": true,
+      "source_license": "MIT (TechAngelX/softwear)",
+      "rig_version": "smplx_v1.2",
+      "skeleton_joints": 22,
+      "fabric_type": "100% Cotton Pique Knit",
+      "fabric_stretch_pct": {
+        "warp": 3.0,
+        "weft": 7.0
+      },
+      "thickness_mm": 1.4,
+      "ease_cm": {
+        "chest": 4.0,
+        "waist": 4.5
+      },
+      "color_hex": "#2B4C7E",
+      "sizes": [
+        "S",
+        "M",
+        "L",
+        "XL"
+      ],
+      "variants": {
+        "S": {
+          "size": "S",
+          "size_scale": 0.92,
+          "glb_path": "catalog/garments/classic-pique-polo/classic-pique-polo_M.glb",
+          "glb_size_kb": 420.3,
+          "vertex_count": 3008,
+          "face_count": 3034,
+          "measurements_cm": {
+            "chest_cm": 103.6,
+            "waist_cm": 78.1,
+            "shoulder_cm": 46.0,
+            "body_length_cm": 64.1
+          }
+        },
+        "M": {
+          "size": "M",
+          "size_scale": 1.0,
+          "glb_path": "catalog/garments/classic-pique-polo/classic-pique-polo_M.glb",
+          "glb_size_kb": 420.3,
+          "vertex_count": 3008,
+          "face_count": 3034,
+          "measurements_cm": {
+            "chest_cm": 112.6,
+            "waist_cm": 84.9,
+            "shoulder_cm": 50.0,
+            "body_length_cm": 65.4
+          }
+        },
+        "L": {
+          "size": "L",
+          "size_scale": 1.09,
+          "glb_path": "catalog/garments/classic-pique-polo/classic-pique-polo_M.glb",
+          "glb_size_kb": 420.3,
+          "vertex_count": 3008,
+          "face_count": 3034,
+          "measurements_cm": {
+            "chest_cm": 122.7,
+            "waist_cm": 92.5,
+            "shoulder_cm": 54.5,
+            "body_length_cm": 66.9
+          }
+        },
+        "XL": {
+          "size": "XL",
+          "size_scale": 1.18,
+          "glb_path": "catalog/garments/classic-pique-polo/classic-pique-polo_M.glb",
+          "glb_size_kb": 420.3,
+          "vertex_count": 3008,
+          "face_count": 3034,
+          "measurements_cm": {
+            "chest_cm": 132.9,
+            "waist_cm": 100.2,
+            "shoulder_cm": 59.0,
+            "body_length_cm": 68.3
+          }
+        }
+      }
+    },
+    {
+      "garment_id": "knit-button-cardigan",
+      "name": "Fine-Knit Button Cardigan",
+      "brand_style": "COS Knitwear",
+      "shop_type": "Sweaters & Hoodies",
+      "price": 135.0,
+      "description": "Relaxed V-neck knit cardigan with front horn buttons, ribbed trim, and soft draped sleeves.",
+      "category": "top",
+      "rest_pose": "t_pose",
+      "flatten_root_transform": true,
+      "source_license": "MIT (TechAngelX/softwear)",
+      "rig_version": "smplx_v1.2",
+      "skeleton_joints": 22,
+      "fabric_type": "85% Merino Wool / 15% Cashmere",
+      "fabric_stretch_pct": {
+        "warp": 5.0,
+        "weft": 14.0
+      },
+      "thickness_mm": 2.0,
+      "ease_cm": {
+        "chest": 5.0,
+        "waist": 5.0
+      },
+      "color_hex": "#5E636B",
+      "sizes": [
+        "S",
+        "M",
+        "L",
+        "XL"
+      ],
+      "variants": {
+        "S": {
+          "size": "S",
+          "size_scale": 0.92,
+          "glb_path": "catalog/garments/knit-button-cardigan/knit-button-cardigan_M.glb",
+          "glb_size_kb": 1294.3,
+          "vertex_count": 12268,
+          "face_count": 18603,
+          "measurements_cm": {
+            "chest_cm": 90.3,
+            "waist_cm": 82.8,
+            "shoulder_cm": 46.0,
+            "body_length_cm": 62.2
+          }
+        },
+        "M": {
+          "size": "M",
+          "size_scale": 1.0,
+          "glb_path": "catalog/garments/knit-button-cardigan/knit-button-cardigan_M.glb",
+          "glb_size_kb": 1294.3,
+          "vertex_count": 12268,
+          "face_count": 18603,
+          "measurements_cm": {
+            "chest_cm": 98.1,
+            "waist_cm": 90.0,
+            "shoulder_cm": 50.0,
+            "body_length_cm": 63.5
+          }
+        },
+        "L": {
+          "size": "L",
+          "size_scale": 1.09,
+          "glb_path": "catalog/garments/knit-button-cardigan/knit-button-cardigan_M.glb",
+          "glb_size_kb": 1294.3,
+          "vertex_count": 12268,
+          "face_count": 18603,
+          "measurements_cm": {
+            "chest_cm": 106.9,
+            "waist_cm": 98.1,
+            "shoulder_cm": 54.5,
+            "body_length_cm": 64.9
+          }
+        },
+        "XL": {
+          "size": "XL",
+          "size_scale": 1.18,
+          "glb_path": "catalog/garments/knit-button-cardigan/knit-button-cardigan_M.glb",
+          "glb_size_kb": 1294.3,
+          "vertex_count": 12268,
+          "face_count": 18603,
+          "measurements_cm": {
+            "chest_cm": 115.8,
+            "waist_cm": 106.2,
+            "shoulder_cm": 59.0,
+            "body_length_cm": 66.4
+          }
+        }
+      }
+    },
+    {
+      "garment_id": "athletic-active-set",
+      "name": "Performance Active Tank & Shorts",
+      "brand_style": "Gymshark Seamless",
+      "shop_type": "Sets & Jumpsuits",
+      "price": 68.0,
+      "description": "Form-fitting athletic crop tank and matching training shorts built from four-way stretch performance knit.",
+      "category": "top",
+      "rest_pose": "t_pose",
+      "flatten_root_transform": true,
+      "source_license": "MIT (TechAngelX/softwear)",
+      "rig_version": "smplx_v1.2",
+      "skeleton_joints": 22,
+      "fabric_type": "88% Nylon / 12% Elastane",
+      "fabric_stretch_pct": {
+        "warp": 12.0,
+        "weft": 24.0
+      },
+      "thickness_mm": 1.0,
+      "ease_cm": {
+        "chest": 1.5,
+        "waist": 2.0
+      },
+      "color_hex": "#3B4A59",
+      "sizes": [
+        "S",
+        "M",
+        "L",
+        "XL"
+      ],
+      "variants": {
+        "S": {
+          "size": "S",
+          "size_scale": 0.92,
+          "glb_path": "catalog/garments/athletic-active-set/athletic-active-set_M.glb",
+          "glb_size_kb": 1828.8,
+          "vertex_count": 17074,
+          "face_count": 26704,
+          "measurements_cm": {
+            "chest_cm": 78.3,
+            "waist_cm": 81.1,
+            "shoulder_cm": 35.0,
+            "body_length_cm": 71.3
+          }
+        },
+        "M": {
+          "size": "M",
+          "size_scale": 1.0,
+          "glb_path": "catalog/garments/athletic-active-set/athletic-active-set_M.glb",
+          "glb_size_kb": 1828.8,
+          "vertex_count": 17074,
+          "face_count": 26704,
+          "measurements_cm": {
+            "chest_cm": 85.1,
+            "waist_cm": 88.2,
+            "shoulder_cm": 38.0,
+            "body_length_cm": 72.8
+          }
+        },
+        "L": {
+          "size": "L",
+          "size_scale": 1.09,
+          "glb_path": "catalog/garments/athletic-active-set/athletic-active-set_M.glb",
+          "glb_size_kb": 1828.8,
+          "vertex_count": 17074,
+          "face_count": 26704,
+          "measurements_cm": {
+            "chest_cm": 92.8,
+            "waist_cm": 96.1,
+            "shoulder_cm": 41.4,
+            "body_length_cm": 74.4
+          }
+        },
+        "XL": {
+          "size": "XL",
+          "size_scale": 1.18,
+          "glb_path": "catalog/garments/athletic-active-set/athletic-active-set_M.glb",
+          "glb_size_kb": 1828.8,
+          "vertex_count": 17074,
+          "face_count": 26704,
+          "measurements_cm": {
+            "chest_cm": 100.4,
+            "waist_cm": 104.1,
+            "shoulder_cm": 44.8,
+            "body_length_cm": 76.1
+          }
+        }
+      }
+    },
+    {
+      "garment_id": "straight-leg-chinos",
+      "name": "Straight-Leg Cotton Chinos",
+      "brand_style": "Old Navy Tailored",
+      "shop_type": "Pants",
+      "price": 88.0,
+      "description": "Tailored stretch cotton twill chinos with clean straight leg.",
+      "category": "bottom",
+      "rig_version": "smplx_v1.2",
+      "skeleton_joints": 22,
+      "fabric_type": "98% Cotton Twill / 2% Elastane",
+      "fabric_stretch_pct": {
+        "warp": 1.0,
+        "weft": 3.0
+      },
+      "thickness_mm": 2.1,
+      "ease_cm": {
+        "waist": 2.5,
+        "hips": 4.0
+      },
+      "color_hex": "#A68E74",
+      "sizes": [
+        "S",
+        "M",
+        "L",
+        "XL"
+      ],
+      "variants": {
+        "S": {
+          "size": "S",
+          "glb_path": "catalog/garments/straight-leg-chinos/straight-leg-chinos_S.glb",
+          "glb_size_kb": 237.0,
+          "vertex_count": 2336,
+          "face_count": 4384,
+          "measurements_cm": {
+            "waist_cm": 82.4,
+            "hips_cm": 95.8,
+            "inseam_cm": 69.0
+          }
+        },
+        "M": {
+          "size": "M",
+          "glb_path": "catalog/garments/straight-leg-chinos/straight-leg-chinos_M.glb",
+          "glb_size_kb": 237.0,
+          "vertex_count": 2336,
+          "face_count": 4384,
+          "measurements_cm": {
+            "waist_cm": 88.8,
+            "hips_cm": 103.3,
+            "inseam_cm": 69.0
+          }
+        },
+        "L": {
+          "size": "L",
+          "glb_path": "catalog/garments/straight-leg-chinos/straight-leg-chinos_L.glb",
+          "glb_size_kb": 237.0,
+          "vertex_count": 2336,
+          "face_count": 4384,
+          "measurements_cm": {
+            "waist_cm": 96.0,
+            "hips_cm": 111.9,
+            "inseam_cm": 69.0
+          }
+        },
+        "XL": {
+          "size": "XL",
+          "glb_path": "catalog/garments/straight-leg-chinos/straight-leg-chinos_XL.glb",
+          "glb_size_kb": 237.0,
+          "vertex_count": 2336,
+          "face_count": 4384,
+          "measurements_cm": {
+            "waist_cm": 103.2,
+            "hips_cm": 120.4,
+            "inseam_cm": 69.0
+          }
+        }
+      }
+    },
+    {
+      "garment_id": "relaxed-denim-jeans",
+      "name": "Relaxed Selvedge Denim Jeans",
+      "brand_style": "Taylor Stitch Denim",
+      "shop_type": "Jeans",
+      "price": 128.0,
+      "description": "13oz indigo selvedge denim jeans with relaxed straight leg and contrast stitching.",
+      "category": "bottom",
+      "rig_version": "smplx_v1.2",
+      "skeleton_joints": 22,
+      "fabric_type": "100% 13oz Indigo Selvedge Denim",
+      "fabric_stretch_pct": {
+        "warp": 0.5,
+        "weft": 1.5
+      },
+      "thickness_mm": 2.6,
+      "ease_cm": {
+        "waist": 2.0,
+        "hips": 3.5
+      },
+      "color_hex": "#304B72",
+      "sizes": [
+        "S",
+        "M",
+        "L",
+        "XL"
+      ],
+      "variants": {
+        "S": {
+          "size": "S",
+          "glb_path": "catalog/garments/relaxed-denim-jeans/relaxed-denim-jeans_S.glb",
+          "glb_size_kb": 250.3,
+          "vertex_count": 2336,
+          "face_count": 4384,
+          "measurements_cm": {
+            "waist_cm": 83.0,
+            "hips_cm": 96.4,
+            "inseam_cm": 70.0
+          }
+        },
+        "M": {
+          "size": "M",
+          "glb_path": "catalog/garments/relaxed-denim-jeans/relaxed-denim-jeans_M.glb",
+          "glb_size_kb": 250.3,
+          "vertex_count": 2336,
+          "face_count": 4384,
+          "measurements_cm": {
+            "waist_cm": 89.4,
+            "hips_cm": 104.0,
+            "inseam_cm": 70.0
+          }
+        },
+        "L": {
+          "size": "L",
+          "glb_path": "catalog/garments/relaxed-denim-jeans/relaxed-denim-jeans_L.glb",
+          "glb_size_kb": 250.3,
+          "vertex_count": 2336,
+          "face_count": 4384,
+          "measurements_cm": {
+            "waist_cm": 96.6,
+            "hips_cm": 112.5,
+            "inseam_cm": 70.0
+          }
+        },
+        "XL": {
+          "size": "XL",
+          "glb_path": "catalog/garments/relaxed-denim-jeans/relaxed-denim-jeans_XL.glb",
+          "glb_size_kb": 250.3,
+          "vertex_count": 2336,
+          "face_count": 4384,
+          "measurements_cm": {
+            "waist_cm": 103.8,
+            "hips_cm": 121.0,
+            "inseam_cm": 70.0
+          }
+        }
+      }
+    },
+    {
+      "garment_id": "tapered-athletic-joggers",
+      "name": "Tapered French Terry Joggers",
+      "brand_style": "Zara Athleisure",
+      "shop_type": "Pants",
+      "price": 74.0,
+      "description": "Tapered French terry athletic joggers with ribbed ankle cuffs.",
+      "category": "bottom",
+      "rig_version": "smplx_v1.2",
+      "skeleton_joints": 22,
+      "fabric_type": "80% Cotton / 20% Polyester Terry",
+      "fabric_stretch_pct": {
+        "warp": 5.0,
+        "weft": 14.0
+      },
+      "thickness_mm": 2.4,
+      "ease_cm": {
+        "waist": 3.5,
+        "hips": 5.5
+      },
+      "color_hex": "#3B4252",
+      "sizes": [
+        "S",
+        "M",
+        "L",
+        "XL"
+      ],
+      "variants": {
+        "S": {
+          "size": "S",
+          "glb_path": "catalog/garments/tapered-athletic-joggers/tapered-athletic-joggers_S.glb",
+          "glb_size_kb": 241.0,
+          "vertex_count": 2336,
+          "face_count": 4384,
+          "measurements_cm": {
+            "waist_cm": 81.8,
+            "hips_cm": 95.2,
+            "inseam_cm": 67.0
+          }
+        },
+        "M": {
+          "size": "M",
+          "glb_path": "catalog/garments/tapered-athletic-joggers/tapered-athletic-joggers_M.glb",
+          "glb_size_kb": 241.0,
+          "vertex_count": 2336,
+          "face_count": 4384,
+          "measurements_cm": {
+            "waist_cm": 88.2,
+            "hips_cm": 102.7,
+            "inseam_cm": 67.0
+          }
+        },
+        "L": {
+          "size": "L",
+          "glb_path": "catalog/garments/tapered-athletic-joggers/tapered-athletic-joggers_L.glb",
+          "glb_size_kb": 240.9,
+          "vertex_count": 2336,
+          "face_count": 4384,
+          "measurements_cm": {
+            "waist_cm": 95.4,
+            "hips_cm": 111.2,
+            "inseam_cm": 67.0
+          }
+        },
+        "XL": {
+          "size": "XL",
+          "glb_path": "catalog/garments/tapered-athletic-joggers/tapered-athletic-joggers_XL.glb",
+          "glb_size_kb": 241.0,
+          "vertex_count": 2336,
+          "face_count": 4384,
+          "measurements_cm": {
+            "waist_cm": 102.6,
+            "hips_cm": 119.8,
+            "inseam_cm": 67.0
+          }
+        }
+      }
+    }
+  ]
+}

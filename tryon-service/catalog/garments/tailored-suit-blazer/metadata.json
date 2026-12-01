@@ -1,0 +1,89 @@
+{
+  "garment_id": "tailored-suit-blazer",
+  "name": "Tailored Wool Suit Blazer",
+  "brand_style": "Theory Menswear",
+  "shop_type": "Outerwear",
+  "price": 295.0,
+  "description": "Single-breasted two-button wool suit jacket with structured shoulders, notched lapel, and welt pockets.",
+  "category": "top",
+  "rest_pose": "t_pose",
+  "flatten_root_transform": true,
+  "source_license": "MIT (TechAngelX/softwear)",
+  "rig_version": "smplx_v1.2",
+  "skeleton_joints": 22,
+  "fabric_type": "100% Virgin Wool Gabardine",
+  "fabric_stretch_pct": {
+    "warp": 1.0,
+    "weft": 2.5
+  },
+  "thickness_mm": 2.0,
+  "ease_cm": {
+    "chest": 5.0,
+    "waist": 4.5
+  },
+  "color_hex": "#2D333D",
+  "sizes": [
+    "S",
+    "M",
+    "L",
+    "XL"
+  ],
+  "variants": {
+    "S": {
+      "size": "S",
+      "size_scale": 0.92,
+      "glb_path": "catalog/garments/tailored-suit-blazer/tailored-suit-blazer_M.glb",
+      "glb_size_kb": 502.6,
+      "vertex_count": 4266,
+      "face_count": 6055,
+      "measurements_cm": {
+        "chest_cm": 88.3,
+        "waist_cm": 82.2,
+        "shoulder_cm": 46.0,
+        "body_length_cm": 67.1
+      }
+    },
+    "M": {
+      "size": "M",
+      "size_scale": 1.0,
+      "glb_path": "catalog/garments/tailored-suit-blazer/tailored-suit-blazer_M.glb",
+      "glb_size_kb": 502.6,
+      "vertex_count": 4266,
+      "face_count": 6055,
+      "measurements_cm": {
+        "chest_cm": 96.0,
+        "waist_cm": 89.4,
+        "shoulder_cm": 50.0,
+        "body_length_cm": 68.5
+      }
+    },
+    "L": {
+      "size": "L",
+      "size_scale": 1.09,
+      "glb_path": "catalog/garments/tailored-suit-blazer/tailored-suit-blazer_M.glb",
+      "glb_size_kb": 502.6,
+      "vertex_count": 4266,
+      "face_count": 6055,
+      "measurements_cm": {
+        "chest_cm": 104.6,
+        "waist_cm": 97.4,
+        "shoulder_cm": 54.5,
+        "body_length_cm": 70.0
+      }
+    },
+    "XL": {
+      "size": "XL",
+      "size_scale": 1.18,
+      "glb_path": "catalog/garments/tailored-suit-blazer/tailored-suit-blazer_M.glb",
+      "glb_size_kb": 502.6,
+      "vertex_count": 4266,
+      "face_count": 6055,
+      "measurements_cm": {
+        "chest_cm": 113.3,
+        "waist_cm": 105.5,
+        "shoulder_cm": 59.0,
+        "body_length_cm": 71.6
+      }
+    }
+  }
+}

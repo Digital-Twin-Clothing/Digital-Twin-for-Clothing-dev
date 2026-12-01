@@ -1,40 +1,86 @@
+import fs from "node:fs";
+import path from "node:path";
 import { unstable_cache } from "next/cache";
 import { parseGarmentChart, withoutTables, type GarmentChart } from "@/lib/garment-chart";
 import { REPLICAS } from "@/lib/replicas";
+import {
+  inferProductColorHex,
+  mapProductToTryOnGarment,
+  type ClothingType,
+  type Product,
+} from "@/lib/shop-utils";
+import { tryonApiBaseUrl } from "@/lib/tryon";
 
-export type ClothingType =
-  | "T-Shirts"
-  | "Shirts"
-  | "Tops"
-  | "Sweaters & Hoodies"
-  | "Outerwear"
-  | "Pants"
-  | "Jeans"
-  | "Shorts"
-  | "Leggings"
-  | "Dresses"
-  | "Sets & Jumpsuits";
+export { inferProductColorHex, mapProductToTryOnGarment, type ClothingType, type Product };
 
-export type Product = {
-  id: string;
-  title: string;
-  price: number;
-  image: string;
-  images: string[];
-  description: string;
-  materials: string | null;
-  brand: string;
-  type: ClothingType;
-  /** Whose size chart applies; null when the store does not say. */
-  gender: "men" | "women" | null;
+type CatalogGarment = {
+  garment_id: string;
+  name: string;
+  brand_style: string;
+  shop_type?: ClothingType;
+  price?: number;
+  description?: string;
+  category: "top" | "bottom";
+  fabric_type: string;
+  color_hex: string;
   sizes: string[];
-  /** Colour names from the store's colour option, if it has one. */
-  colors: string[];
-  /** The store's own measurements of this garment per size, when it publishes them. */
-  garment: GarmentChart | null;
-  /** Link to the product on the original store. */
-  url: string;
+  variants: Record<string, { glb_path: string }>;
 };
+
+function mapCatalogGarments(garments: CatalogGarment[]): Product[] {
+  return garments.map((g) => {
+    const mGlb = g.variants?.M?.glb_path ?? Object.values(g.variants ?? {})[0]?.glb_path ?? "";
+    const glbUrl = mGlb ? `/api/tryon/static/${mGlb}` : undefined;
+    const defaultType: ClothingType = g.category === "bottom" ? "Pants" : "Outerwear";
+    return {
+      id: `3d-${g.garment_id}`,
+      title: g.name,
+      price: g.price ?? (g.category === "bottom" ? 88 : 128),
+      image: "",
+      images: [],
+      description:
+        g.description ??
+        `${g.name} (${g.fabric_type}) — rigged 3D garment ready for virtual try-on on your digital twin.`,
+      materials: g.fabric_type,
+      brand: g.brand_style,
+      type: g.shop_type ?? defaultType,
+      sizes: g.sizes ?? ["S", "M", "L", "XL"],
+      gender: null,
+      colors: [],
+      garment: null,
+      url: `/try-on?garment=${encodeURIComponent(g.garment_id)}`,
+      is3DReady: true,
+      garmentId: g.garment_id,
+      glbUrl,
+      colorHex: g.color_hex,
+    };
+  });
+}
+
+export function load3DCatalogProducts(): Product[] {
+  try {
+    const catPath = path.join(process.cwd(), "tryon-service", "catalog", "catalog.json");
+    const raw = fs.readFileSync(catPath, "utf-8");
+    const parsed = JSON.parse(raw) as { garments?: CatalogGarment[] };
+    return mapCatalogGarments(parsed.garments ?? []);
+  } catch {
+    return [];
+  }
+}
+
+async function fetchRemote3DCatalog(): Promise<Product[]> {
+  try {
+    const res = await fetch(`${tryonApiBaseUrl()}/api/v1/catalog`, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(4000),
+    });
+    if (!res.ok) return [];
+    const parsed = (await res.json()) as { garments?: CatalogGarment[] };
+    return mapCatalogGarments(parsed.garments ?? []);
+  } catch {
+    return [];
+  }
+}
 
 type ShopifyProduct = {
   id: number;
@@ -75,9 +121,8 @@ const STORES: Store[] = [
   { key: "ald", domain: "aimeleondore.com", pages: 8, defaultGender: "men", handles: Object.keys(REPLICAS) },
 ];
 
-const MAX_PER_STORE = 130;
+const MAX_PER_STORE = 80;
 
-// Order matters: first match wins. Items that match EXCLUDE are not clothing we want.
 const EXCLUDE =
   /lingerie|bra\b|bralette|underwear|thong|brief|sock|hat\b|cap\b|beanie|bag|backpack|belt|wallet|scarf|glove|sneaker|shoe|boot|sandal|slipper|heel|gift|card|bottle|towel|mask|jewel|necklace|earring|ring\b|sunglass|keychain|sticker|candle|swim|bikini|bodysuit|shapewear|placeholder|accessor/i;
 
@@ -256,19 +301,31 @@ async function fetchStore(store: Store): Promise<Product[]> {
   return kept.slice(0, store.max ?? MAX_PER_STORE);
 }
 
-/** Pulls clothing from every store; a failing store is skipped, not fatal. */
-async function loadProducts(): Promise<Product[]> {
+/** Pulls 3D catalog items first, followed by live partner store clothing. */
+async function loadRemoteProducts(): Promise<Product[]> {
   const settled = await Promise.allSettled(STORES.map(fetchStore));
   const lists = settled.map((r) => (r.status === "fulfilled" ? r.value : []));
-  // Interleave so the default view mixes stores instead of showing one brand first.
   const mixed: Product[] = [];
   for (let i = 0; lists.some((l) => i < l.length); i++) for (const l of lists) if (i < l.length) mixed.push(l[i]);
   return mixed;
 }
 
-export const getProducts = unstable_cache(loadProducts, ["shop-products-v7", ...Object.keys(REPLICAS)], { revalidate: 3600 });
+const getRemoteProducts = unstable_cache(loadRemoteProducts, ["shop-products-v8", ...Object.keys(REPLICAS)], { revalidate: 3600 });
+
+export async function getProducts(): Promise<Product[]> {
+  const local3D = load3DCatalogProducts();
+  const threeD = local3D.length > 0 ? local3D : await fetchRemote3DCatalog();
+  const remote = await getRemoteProducts();
+  return [...threeD, ...remote];
+}
 
 export async function getProduct(id: string): Promise<Product | undefined> {
+  if (id.startsWith("3d-")) {
+    const localMatch = load3DCatalogProducts().find((p) => p.id === id);
+    if (localMatch) return localMatch;
+    const remoteMatch = (await fetchRemote3DCatalog()).find((p) => p.id === id);
+    if (remoteMatch) return remoteMatch;
+  }
   return (await getProducts()).find((p) => p.id === id);
 }
 

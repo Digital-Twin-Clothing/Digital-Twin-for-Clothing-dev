@@ -1,4 +1,5 @@
-// The shop only lists items with 3D replicas (src/lib/shop.ts + src/lib/replicas.ts).
+// From the stores, the shop only lists items with 3D replicas (src/lib/shop.ts + src/lib/replicas.ts).
+// The try-on service's own catalog garments (ids starting "3d-") are listed too, and left out here.
 import { describe, it, expect, vi, afterEach } from "vitest";
 
 vi.mock("next/cache", () => ({ unstable_cache: (fn: unknown) => fn }));
@@ -7,6 +8,9 @@ import { getProducts } from "@/lib/shop";
 import { REPLICAS } from "@/lib/replicas";
 
 const handles = Object.keys(REPLICAS);
+/** The products that came from the stores. */
+const storeProducts = async <T extends { id: string }>() =>
+  ((await (getProducts as unknown as () => Promise<T[]>)()).filter((p) => !p.id.startsWith("3d-")));
 const product = (handle: string, title: string, available: boolean | undefined = true) => ({
   id: handle.length * 1000 + title.length,
   title,
@@ -39,7 +43,7 @@ describe("shop with replicas only", () => {
             : [product("late-item", "Late Item")];
       return new Response(JSON.stringify({ products }));
     }));
-    const ps = await (getProducts as unknown as () => Promise<{ title: string; url: string }[]>)();
+    const ps = await storeProducts<{ id: string; title: string; url: string }>();
     expect(ps.map((p) => p.title)).toEqual(handles.map((h) => `Item ${h}`)); // replica order, nothing else
     expect(urls.filter((u) => u.includes("products.json?"))).toHaveLength(2);
   });
@@ -56,7 +60,7 @@ describe("shop with replicas only", () => {
       }
       return new Response("not found", { status: 404 });
     }));
-    const ps = await (getProducts as unknown as () => Promise<{ title: string; sizes: string[] }[]>)();
+    const ps = await storeProducts<{ id: string; title: string; sizes: string[] }>();
     expect(ps).toHaveLength(handles.length);
     expect(ps.at(-1)).toMatchObject({ title: "Fetched Directly Tee", sizes: ["S", "M", "L"] });
   });
@@ -69,6 +73,6 @@ describe("shop with replicas only", () => {
       if (url.includes("products.json?")) return new Response(JSON.stringify({ products: [] }));
       return new Response("not found", { status: 404 });
     }));
-    expect(await (getProducts as unknown as () => Promise<unknown[]>)()).toHaveLength(handles.length - 1);
+    expect(await storeProducts()).toHaveLength(handles.length - 1);
   });
 });

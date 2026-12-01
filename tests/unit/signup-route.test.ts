@@ -76,8 +76,11 @@ describe("POST /api/auth/signup", () => {
 
   it("S1-UT-04 (b) earlier signup never verified: a new link is sent, no second account is created", async () => {
     authStoreMock.getUserByEmail.mockResolvedValue({ id: "u0", email: valid.email, name: "Maya Test", emailVerified: false });
+    emailMock.sendVerificationEmail.mockResolvedValueOnce("http://localhost:3000/api/auth/verify?token=tok");
     const res = await POST(signupRequest(valid));
     expect(res.status).toBe(201);
+    const body = await res.json();
+    expect(body.devVerificationUrl).toBe("http://localhost:3000/api/auth/verify?token=tok");
     expect(authStoreMock.createUser).not.toHaveBeenCalled();
     expect(emailMock.sendVerificationEmail).toHaveBeenCalledWith(valid.email, "Maya Test", "tok");
   });

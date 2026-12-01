@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/lib/auth-helpers";
 import { getMeasurements } from "@/lib/body-profile";
 import { recommendSize, type FitResult } from "@/lib/fit";
 import { measurementsUsedFor } from "@/lib/measurements";
+import { GlbThumbnail } from "@/components/tryon/GlbThumbnail";
 import { ProductDetail, type FitInfo } from "./ProductDetail";
 
 /** The size recommendation for this shopper, or why there is none. Never breaks the page. */
@@ -45,14 +46,31 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
             {suggested.map((p) => (
               <li key={p.id}>
                 <Link href={`/shop/${p.id}`} className="group block">
-                  <div className="aspect-[3/4] overflow-hidden rounded-xl bg-white">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={p.image}
-                      alt={p.title}
-                      loading="lazy"
-                      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                    />
+                  <div className="aspect-[3/4] overflow-hidden rounded-xl border border-line bg-card">
+                    {p.image ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={p.image}
+                        alt={p.title}
+                        loading="lazy"
+                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      />
+                    ) : p.glbUrl ? (
+                      <GlbThumbnail
+                        glbUrl={p.glbUrl}
+                        alt={p.title}
+                        fallbackColor={p.colorHex}
+                        label={p.type}
+                      />
+                    ) : (
+                      <div className="flex h-full flex-col items-center justify-center gap-2 p-4 text-center">
+                        <div
+                          className="h-14 w-14 rounded-xl border border-line"
+                          style={{ backgroundColor: p.colorHex ?? "#2f333a" }}
+                        />
+                        <span className="text-[11px] uppercase tracking-wider text-mute">3D Ready</span>
+                      </div>
+                    )}
                   </div>
                   <p className="mt-3 text-xs uppercase tracking-wide text-mute">{p.brand}</p>
                   <h3 className="mt-0.5 line-clamp-2 text-sm text-ink">{p.title}</h3>

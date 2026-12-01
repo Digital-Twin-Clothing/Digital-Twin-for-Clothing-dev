@@ -3,18 +3,12 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth-helpers";
 import { db } from "@/lib/db";
 import { formatHeight } from "@/lib/height";
-import { modelState, type ModelState } from "@/lib/avatar-model";
 import { DEFAULT_HEIGHT_CM, getMeasurements } from "@/lib/body-profile";
-import { ModelViewer } from "@/components/profile/ModelViewer";
 import { Mannequin } from "@/components/profile/Mannequin";
 import { MeasurementsForm } from "@/components/profile/MeasurementsForm";
-
-const STAND_IN_NOTE: Record<Exclude<ModelState, "ready">, string> = {
-  none: "This is a stand-in body built from your height and measurements. Upload photos to get a model made from you.",
-  waiting: "This is a stand-in body. Your photos are in, and your own 3D model will replace it when it's built.",
-  processing: "This is a stand-in body. Your own 3D model is being built and will replace it when it's ready.",
-  failed: "This is a stand-in body. We couldn't build a model from your photos. Try uploading clearer photos.",
-};
+import { fetchLiveAvatarProfile, reconstructUserAvatar, userAvatarId } from "@/lib/tryon";
+import { ProfileAvatarSection } from "@/components/tryon/ProfileAvatarSection";
+import { ProfileDataControls } from "@/components/tryon/ProfileDataControls";
 
 const SLOTS = [
   ["front", "Front"],
@@ -30,10 +24,19 @@ export default async function ProfilePage() {
   const [record] = await db.get(db.key(["AvatarPhotos", user.id]));
   const photos: Record<string, string> = record?.photos ?? {};
   const hasPhotos = SLOTS.some(([slot]) => photos[slot]);
+  const allPhotosUploaded = record?.status === "uploaded";
   const updatedAt: Date | undefined = record?.updatedAt;
-  const model = modelState(record);
   const heightCm: number | undefined = typeof record?.heightCm === "number" ? record.heightCm : undefined;
   const measurements = await getMeasurements(user.id);
+
+  const avatarId = userAvatarId(user.id);
+  let liveAvatar = await fetchLiveAvatarProfile(avatarId);
+  if (!liveAvatar && allPhotosUploaded) {
+    const state = await reconstructUserAvatar(user.id);
+    if (state?.avatarStatus === "ready") {
+      liveAvatar = await fetchLiveAvatarProfile(avatarId);
+    }
+  }
 
   return (
     <div className="min-h-screen bg-bg">
@@ -60,22 +63,24 @@ export default async function ProfilePage() {
           )}
         </div>
 
-        <div className="mb-10">
-          <h2 className="mb-4 font-serif text-2xl text-ink">Your 3D model</h2>
-          <div className="overflow-hidden rounded-2xl border border-line bg-card">
-            {model === "ready" ? (
-              <ModelViewer src={`/api/avatar-model?v=${updatedAt?.getTime() ?? 0}`} alt="Your 3D body model" />
-            ) : (
-              <>
-                <Mannequin body={{ heightCm: heightCm ?? DEFAULT_HEIGHT_CM, ...(measurements ?? {}) }} />
-                <p className="border-t border-line px-8 py-4 text-sm text-mute">
-                  {STAND_IN_NOTE[model]}
-                  {heightCm === undefined && ` It uses an average height (${DEFAULT_HEIGHT_CM} cm) until you upload photos with your height.`}
-                </p>
-              </>
-            )}
-          </div>
-        </div>
+        <ProfileAvatarSection
+          avatarId={avatarId}
+          initialReady={!!liveAvatar}
+          hasPhotos={allPhotosUploaded}
+          initialMeasurements={liveAvatar?.measurements_cm ?? record?.measurementsCm ?? null}
+          initialMode={liveAvatar?.reconstruction_mode ?? record?.reconstructionMode ?? null}
+          placeholder={
+            <>
+              <Mannequin body={{ heightCm: heightCm ?? DEFAULT_HEIGHT_CM, ...(measurements ?? {}) }} />
+              <p className="border-t border-line px-6 py-3 text-sm text-mute">
+                {allPhotosUploaded
+                  ? "This is a stand-in body built from your height and measurements. Your own 3D model will replace it once it's built from your photos."
+                  : "This is a stand-in body built from your height and measurements. Upload photos to get a model made from you."}
+                {heightCm === undefined && ` It uses an average height (${DEFAULT_HEIGHT_CM} cm) until you upload photos with your height.`}
+              </p>
+            </>
+          }
+        />
 
         <div id="measurements" className="mb-10 scroll-mt-24">
           <h2 className="mb-4 font-serif text-2xl text-ink">Your measurements</h2>
@@ -126,6 +131,8 @@ export default async function ProfilePage() {
             You haven&apos;t uploaded any photos yet.
           </p>
         )}
+
+        <ProfileDataControls hasAvatarData={hasPhotos || !!liveAvatar} />
       </div>
     </div>
   );

@@ -183,6 +183,15 @@ export default function CreateAvatarPage() {
               <span className="lbl" data-t="Go to your profile">
                 <span>Go to your profile</span>
               </span>
+              <span className="arrow" aria-hidden="true">
+                →
+              </span>
+            </Link>
+            <Link
+              href="/try-on"
+              className="btn flex w-full items-center justify-center border border-line bg-card text-ink hover:border-ink"
+            >
+              <span>Try on clothes in 3D</span>
             </Link>
             <Link href="/shop" className="text-sm text-mute transition-colors hover:text-ink">
               Try on clothes in the shop →
