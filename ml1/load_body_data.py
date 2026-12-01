@@ -34,6 +34,7 @@ faces = model.faces #This will extract the faces from the model output. This is 
 print('Faces shape =', faces.shape) #Printing the shape of the faces tensor to verify its dimensions.
 print(type(faces)) #seeing the type of the faces.
 
+
 #Open 'base_body.obj' for writing ('w')
 with open("base_body_tester.obj", "w") as file:
     for vertex in vertices[0]: #Iterating through each vertex in the vertices tensor.
