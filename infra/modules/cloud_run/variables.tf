@@ -74,3 +74,13 @@ variable "google_client_secret_secret_id" {
   description = "Secret Manager secret that holds the Google OAuth client secret"
   type        = string
 }
+
+variable "twin_worker_url" {
+  description = "Private URL of the GPU-backed avatar worker"
+  type        = string
+}
+
+variable "twin_worker_token_secret_id" {
+  description = "Secret Manager secret shared with the private avatar worker"
+  type        = string
+}

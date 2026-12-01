@@ -1,0 +1,67 @@
+#!/bin/bash
+set -euo pipefail
+
+exec > >(tee -a /var/log/twin-worker-startup.log) 2>&1
+
+apt-get update
+apt-get install -y ca-certificates curl gnupg docker.io
+
+if ! command -v nvidia-ctk >/dev/null 2>&1; then
+  install -m 0755 -d /usr/share/keyrings
+  curl -fsSL https://nvidia.github.io/libnvidia-container/gpgkey \
+    | gpg --dearmor --yes -o /usr/share/keyrings/nvidia-container-toolkit-keyring.gpg
+  curl -fsSL https://nvidia.github.io/libnvidia-container/stable/deb/nvidia-container-toolkit.list \
+    | sed 's#deb https://#deb [signed-by=/usr/share/keyrings/nvidia-container-toolkit-keyring.gpg] https://#' \
+    > /etc/apt/sources.list.d/nvidia-container-toolkit.list
+  apt-get update
+  apt-get install -y nvidia-container-toolkit
+fi
+
+nvidia-ctk runtime configure --runtime=docker
+systemctl enable --now docker
+systemctl restart docker
+
+for attempt in $(seq 1 30); do
+  if nvidia-smi >/dev/null 2>&1; then
+    break
+  fi
+  sleep 10
+done
+nvidia-smi
+
+MODEL_DEVICE=/dev/disk/by-id/google-avatar-models
+MODEL_DIR=/var/lib/avatar-models
+mkdir -p "$MODEL_DIR"
+if ! blkid "$MODEL_DEVICE" >/dev/null 2>&1; then
+  mkfs.ext4 -F "$MODEL_DEVICE"
+fi
+mountpoint -q "$MODEL_DIR" || mount "$MODEL_DEVICE" "$MODEL_DIR"
+mkdir -p /var/lib/twin/jobs
+
+METADATA_URL="http://metadata.google.internal/computeMetadata/v1"
+ACCESS_TOKEN=$(curl -fsS -H "Metadata-Flavor: Google" \
+  "$METADATA_URL/instance/service-accounts/default/token" \
+  | python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])')
+printf '%s' "$ACCESS_TOKEN" \
+  | docker login -u oauth2accesstoken --password-stdin https://us-east4-docker.pkg.dev
+
+SECRET_DATA=$(curl -fsS -H "Authorization: Bearer $ACCESS_TOKEN" \
+  "https://secretmanager.googleapis.com/v1/projects/${project_id}/secrets/${worker_token_secret_id}/versions/latest:access" \
+  | python3 -c 'import base64,json,sys; print(base64.b64decode(json.load(sys.stdin)["payload"]["data"]).decode())')
+printf 'ML1_API_TOKEN=%s\n' "$SECRET_DATA" > /etc/avatar-worker.env
+chmod 600 /etc/avatar-worker.env
+unset SECRET_DATA ACCESS_TOKEN
+
+docker pull "${worker_image}"
+docker rm -f avatar-worker >/dev/null 2>&1 || true
+docker run -d \
+  --name avatar-worker \
+  --restart unless-stopped \
+  --network host \
+  --gpus all \
+  --env-file /etc/avatar-worker.env \
+  -e ML1_JOBS_DIR=/var/lib/twin/jobs \
+  -e SMPLX_MODEL_FOLDER=/app/CameraHMR/data/models/smplx_neutral_head/models_lockedhead \
+  -v "$MODEL_DIR:/app/CameraHMR/data:ro" \
+  -v /var/lib/twin/jobs:/var/lib/twin/jobs \
+  "${worker_image}"

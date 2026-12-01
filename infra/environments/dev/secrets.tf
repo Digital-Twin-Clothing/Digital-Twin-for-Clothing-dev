@@ -19,6 +19,24 @@ resource "google_secret_manager_secret_version" "auth_secret" {
   secret_data = random_password.auth_secret.result
 }
 
+resource "random_password" "twin_worker_token" {
+  length  = 48
+  special = false
+}
+
+resource "google_secret_manager_secret" "twin_worker_token" {
+  secret_id = "twin-worker-token-${var.environment}"
+
+  replication {
+    auto {}
+  }
+}
+
+resource "google_secret_manager_secret_version" "twin_worker_token" {
+  secret      = google_secret_manager_secret.twin_worker_token.id
+  secret_data = random_password.twin_worker_token.result
+}
+
 resource "random_password" "db_password" {
   length  = 32
   special = false

@@ -32,6 +32,27 @@ module "data" {
   depends_on = [google_secret_manager_secret_version.db_password]
 }
 
+module "twin_worker" {
+  source = "../../modules/twin_worker"
+
+  project_id             = var.project_id
+  region                 = var.region
+  zone                   = var.zone
+  subnet_id              = module.network.subnet_id
+  worker_name            = "avatar-worker-${var.environment}"
+  machine_type           = var.twin_worker_machine_type
+  image                  = var.twin_worker_image
+  registry_repository_id = var.registry_name
+  worker_token_secret_id = google_secret_manager_secret.twin_worker_token.secret_id
+  model_disk_size_gb     = var.twin_worker_model_disk_size_gb
+  labels = {
+    environment = var.environment
+    project     = var.project_label
+  }
+
+  depends_on = [google_secret_manager_secret_version.twin_worker_token]
+}
+
 module "app" {
   source = "../../modules/cloud_run"
 
@@ -49,6 +70,7 @@ module "app" {
     google_secret_manager_secret.db_password.secret_id,
     google_secret_manager_secret.resend_api_key.secret_id,
     google_secret_manager_secret.google_client_secret.secret_id,
+    google_secret_manager_secret.twin_worker_token.secret_id,
   ]
 
   project_id               = var.project_id
@@ -58,12 +80,15 @@ module "app" {
 
   google_client_id               = var.google_client_id
   google_client_secret_secret_id = google_secret_manager_secret.google_client_secret.secret_id
+  twin_worker_url                = "http://${module.twin_worker.internal_ip}:8000"
+  twin_worker_token_secret_id    = google_secret_manager_secret.twin_worker_token.secret_id
 
   # The app must not start before its secrets have a value.
   depends_on = [
     google_secret_manager_secret_version.auth_secret,
     google_secret_manager_secret_version.resend_api_key,
     google_secret_manager_secret_version.google_client_secret,
+    google_secret_manager_secret_version.twin_worker_token,
   ]
 }
 

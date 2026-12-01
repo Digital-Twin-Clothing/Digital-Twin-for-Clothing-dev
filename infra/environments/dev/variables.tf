@@ -59,6 +59,22 @@ variable "data_vm_machine_type" {
   type        = string
 }
 
+variable "twin_worker_machine_type" {
+  description = "GPU machine type for SMPL-X avatar inference"
+  type        = string
+}
+
+variable "twin_worker_image" {
+  description = "Artifact Registry image for the GPU avatar worker"
+  type        = string
+}
+
+variable "twin_worker_model_disk_size_gb" {
+  description = "Persistent disk size for licensed CameraHMR and SMPL-X files"
+  type        = number
+  default     = 100
+}
+
 variable "bucket_name" {
   description = "Globally unique name of the private app storage bucket"
   type        = string

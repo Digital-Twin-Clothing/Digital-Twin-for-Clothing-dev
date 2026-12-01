@@ -26,7 +26,21 @@ resource "google_compute_firewall" "data_from_subnet" {
   target_tags   = ["dev-data"]
 }
 
-# SSH to the data VM only through Google's Identity-Aware Proxy, for admins.
+# The app and the data VM can reach the worker API over the private subnet only.
+resource "google_compute_firewall" "worker_from_subnet" {
+  name    = "${var.network_name}-allow-worker-from-subnet"
+  network = google_compute_network.dev.name
+
+  allow {
+    protocol = "tcp"
+    ports    = ["8000"]
+  }
+
+  source_ranges = [var.subnet_cidr]
+  target_tags   = ["twin-worker"]
+}
+
+# SSH to the data VM and GPU worker only through IAP, for admins.
 resource "google_compute_firewall" "ssh_from_iap" {
   name    = "${var.network_name}-allow-ssh-from-iap"
   network = google_compute_network.dev.name
@@ -37,7 +51,7 @@ resource "google_compute_firewall" "ssh_from_iap" {
   }
 
   source_ranges = ["35.235.240.0/20"]
-  target_tags   = ["dev-data"]
+  target_tags   = ["dev-data", "twin-worker"]
 }
 
 # Outbound internet for the data VM (to pull open-source images) without a public IP.
