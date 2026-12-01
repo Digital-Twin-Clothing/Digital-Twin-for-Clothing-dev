@@ -6,9 +6,9 @@ import { NextRequest } from "next/server";
 
 vi.mock("next-auth", () => ({ default: () => ({ auth: (handler: unknown) => handler }) }));
 
-import middleware from "@/middleware";
+import proxy from "@/proxy";
 
-const run = middleware as unknown as (req: NextRequest) => Response;
+const run = proxy as unknown as (req: NextRequest) => Response;
 
 function request(path: string, signedIn: boolean) {
   const req = new NextRequest(`http://localhost:3000${path}`);

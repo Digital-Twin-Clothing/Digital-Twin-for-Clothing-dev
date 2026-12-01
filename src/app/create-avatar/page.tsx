@@ -182,12 +182,24 @@ export default function CreateAvatarPage() {
 
           <div className="mt-8 space-y-3">
             <Link
-              href="/dashboard"
+              href="/try-on"
               className="btn btn-primary w-full flex justify-center items-center"
             >
-              <span className="lbl" data-t="Go to Dashboard">
-                <span>Go to Dashboard</span>
+              <span className="lbl" data-t="Try On Clothes in 3D">
+                <span>Try On Clothes in 3D</span>
               </span>
+              <span className="arrow" aria-hidden="true">
+                →
+              </span>
+            </Link>
+            <Link
+              href="/profile"
+              className="btn w-full flex justify-center items-center border border-line bg-card text-ink hover:border-ink"
+            >
+              <span>View Profile &amp; 3D Avatar</span>
+            </Link>
+            <Link href="/dashboard" className="block text-sm text-mute hover:text-ink transition-colors">
+              Go to Dashboard
             </Link>
             <Link href="/" className="block text-sm text-mute hover:text-ink transition-colors">
               ← Back to home

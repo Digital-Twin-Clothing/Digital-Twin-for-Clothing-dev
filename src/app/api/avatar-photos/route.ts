@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { uploadObject } from "@/lib/storage";
+import { deleteObject, uploadObject } from "@/lib/storage";
 import { isValidHeightCm, MAX_HEIGHT_CM, MIN_HEIGHT_CM } from "@/lib/height";
+import { deleteUserAvatarMesh, reconstructUserAvatar } from "@/lib/tryon";
 
 const SLOTS = ["front", "back", "left", "right"] as const;
 const TYPES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
@@ -53,11 +54,12 @@ export async function POST(request: Request) {
     const key = db.key(["AvatarPhotos", userId]);
     const tx = db.transaction();
     await tx.run();
+    let complete = false;
     try {
       const [existing] = await tx.get(key);
       const photos: Record<string, string> = existing?.batch === batch ? { ...existing.photos } : {};
       photos[slot] = path;
-      const complete = SLOTS.every((s) => photos[s]);
+      complete = SLOTS.every((s) => photos[s]);
       tx.save({
         key,
         data: {
@@ -74,9 +76,27 @@ export async function POST(request: Request) {
       throw e;
     }
 
-    return NextResponse.json({ message: "Photo uploaded" });
+    const avatar = complete ? await reconstructUserAvatar(userId) : null;
+    return NextResponse.json({ message: "Photo uploaded", avatar });
   } catch (error) {
     console.error("Avatar upload error:", error);
     return NextResponse.json({ error: "Upload failed" }, { status: 500 });
   }
+}
+
+/** Deletes the signed-in user's uploaded photos, record, and 3D avatar mesh. */
+export async function DELETE() {
+  const session = await auth();
+  const userId = session?.user?.id;
+  if (!userId) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
+
+  const key = db.key(["AvatarPhotos", userId]);
+  const [record] = await db.get(key);
+  const photoUrls = Object.values((record?.photos ?? {}) as Record<string, string>).filter(Boolean);
+
+  await Promise.all(photoUrls.map((url) => deleteObject(url)));
+  await db.delete(key);
+  await deleteUserAvatarMesh(userId);
+
+  return NextResponse.json({ deleted: true });
 }

@@ -1,0 +1,89 @@
+{
+  "garment_id": "classic-leather-jacket",
+  "name": "Moto Leather Jacket",
+  "brand_style": "AllSaints Studio",
+  "shop_type": "Outerwear",
+  "price": 248.0,
+  "description": "Structured full-grain leather moto jacket with metal zip hardware, notched lapels, and tailored shoulder seams.",
+  "category": "top",
+  "rest_pose": "t_pose",
+  "flatten_root_transform": true,
+  "source_license": "MIT (TechAngelX/softwear)",
+  "rig_version": "smplx_v1.2",
+  "skeleton_joints": 22,
+  "fabric_type": "100% Full-Grain Lambskin Leather",
+  "fabric_stretch_pct": {
+    "warp": 1.0,
+    "weft": 2.0
+  },
+  "thickness_mm": 2.2,
+  "ease_cm": {
+    "chest": 5.5,
+    "waist": 5.0
+  },
+  "color_hex": "#232528",
+  "sizes": [
+    "S",
+    "M",
+    "L",
+    "XL"
+  ],
+  "variants": {
+    "S": {
+      "size": "S",
+      "size_scale": 0.92,
+      "glb_path": "catalog/garments/classic-leather-jacket/classic-leather-jacket_M.glb",
+      "glb_size_kb": 1666.4,
+      "vertex_count": 16171,
+      "face_count": 14049,
+      "measurements_cm": {
+        "chest_cm": 94.6,
+        "waist_cm": 88.6,
+        "shoulder_cm": 46.0,
+        "body_length_cm": 63.6
+      }
+    },
+    "M": {
+      "size": "M",
+      "size_scale": 1.0,
+      "glb_path": "catalog/garments/classic-leather-jacket/classic-leather-jacket_M.glb",
+      "glb_size_kb": 1666.4,
+      "vertex_count": 16171,
+      "face_count": 14049,
+      "measurements_cm": {
+        "chest_cm": 102.8,
+        "waist_cm": 96.3,
+        "shoulder_cm": 50.0,
+        "body_length_cm": 64.9
+      }
+    },
+    "L": {
+      "size": "L",
+      "size_scale": 1.09,
+      "glb_path": "catalog/garments/classic-leather-jacket/classic-leather-jacket_M.glb",
+      "glb_size_kb": 1666.4,
+      "vertex_count": 16171,
+      "face_count": 14049,
+      "measurements_cm": {
+        "chest_cm": 112.1,
+        "waist_cm": 105.0,
+        "shoulder_cm": 54.5,
+        "body_length_cm": 66.4
+      }
+    },
+    "XL": {
+      "size": "XL",
+      "size_scale": 1.18,
+      "glb_path": "catalog/garments/classic-leather-jacket/classic-leather-jacket_M.glb",
+      "glb_size_kb": 1666.4,
+      "vertex_count": 16171,
+      "face_count": 14049,
+      "measurements_cm": {
+        "chest_cm": 121.3,
+        "waist_cm": 113.6,
+        "shoulder_cm": 59.0,
+        "body_length_cm": 67.8
+      }
+    }
+  }
+}

@@ -1,0 +1,89 @@
+{
+  "garment_id": "smart-button-shirt",
+  "name": "Smart Poplin Button-Down",
+  "brand_style": "Taylor Stitch Essential",
+  "shop_type": "Shirts",
+  "price": 118.0,
+  "description": "Crisp long-sleeve button-down dress shirt with classic point collar, barrel cuffs, and curved shirttail hem.",
+  "category": "top",
+  "rest_pose": "t_pose",
+  "flatten_root_transform": true,
+  "source_license": "MIT (TechAngelX/softwear)",
+  "rig_version": "smplx_v1.2",
+  "skeleton_joints": 22,
+  "fabric_type": "100% Organic Cotton Poplin",
+  "fabric_stretch_pct": {
+    "warp": 1.5,
+    "weft": 3.0
+  },
+  "thickness_mm": 1.1,
+  "ease_cm": {
+    "chest": 4.5,
+    "waist": 4.5
+  },
+  "color_hex": "#DCE3EC",
+  "sizes": [
+    "S",
+    "M",
+    "L",
+    "XL"
+  ],
+  "variants": {
+    "S": {
+      "size": "S",
+      "size_scale": 0.92,
+      "glb_path": "catalog/garments/smart-button-shirt/smart-button-shirt_M.glb",
+      "glb_size_kb": 1673.9,
+      "vertex_count": 16859,
+      "face_count": 23653,
+      "measurements_cm": {
+        "chest_cm": 85.7,
+        "waist_cm": 77.1,
+        "shoulder_cm": 46.0,
+        "body_length_cm": 69.1
+      }
+    },
+    "M": {
+      "size": "M",
+      "size_scale": 1.0,
+      "glb_path": "catalog/garments/smart-button-shirt/smart-button-shirt_M.glb",
+      "glb_size_kb": 1673.9,
+      "vertex_count": 16859,
+      "face_count": 23653,
+      "measurements_cm": {
+        "chest_cm": 93.2,
+        "waist_cm": 83.8,
+        "shoulder_cm": 50.0,
+        "body_length_cm": 70.5
+      }
+    },
+    "L": {
+      "size": "L",
+      "size_scale": 1.09,
+      "glb_path": "catalog/garments/smart-button-shirt/smart-button-shirt_M.glb",
+      "glb_size_kb": 1673.9,
+      "vertex_count": 16859,
+      "face_count": 23653,
+      "measurements_cm": {
+        "chest_cm": 101.6,
+        "waist_cm": 91.3,
+        "shoulder_cm": 54.5,
+        "body_length_cm": 72.1
+      }
+    },
+    "XL": {
+      "size": "XL",
+      "size_scale": 1.18,
+      "glb_path": "catalog/garments/smart-button-shirt/smart-button-shirt_M.glb",
+      "glb_size_kb": 1673.9,
+      "vertex_count": 16859,
+      "face_count": 23653,
+      "measurements_cm": {
+        "chest_cm": 110.0,
+        "waist_cm": 98.9,
+        "shoulder_cm": 59.0,
+        "body_length_cm": 73.7
+      }
+    }
+  }
+}

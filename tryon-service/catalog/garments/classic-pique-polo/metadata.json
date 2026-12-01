@@ -1,0 +1,89 @@
+{
+  "garment_id": "classic-pique-polo",
+  "name": "Classic Pique Polo Shirt",
+  "brand_style": "Lacoste Heritage",
+  "shop_type": "Shirts",
+  "price": 78.0,
+  "description": "Breathable cotton pique polo with ribbed knit collar, two-button placket, and short cuffed sleeves.",
+  "category": "top",
+  "rest_pose": "t_pose",
+  "flatten_root_transform": true,
+  "source_license": "MIT (TechAngelX/softwear)",
+  "rig_version": "smplx_v1.2",
+  "skeleton_joints": 22,
+  "fabric_type": "100% Cotton Pique Knit",
+  "fabric_stretch_pct": {
+    "warp": 3.0,
+    "weft": 7.0
+  },
+  "thickness_mm": 1.4,
+  "ease_cm": {
+    "chest": 4.0,
+    "waist": 4.5
+  },
+  "color_hex": "#2B4C7E",
+  "sizes": [
+    "S",
+    "M",
+    "L",
+    "XL"
+  ],
+  "variants": {
+    "S": {
+      "size": "S",
+      "size_scale": 0.92,
+      "glb_path": "catalog/garments/classic-pique-polo/classic-pique-polo_M.glb",
+      "glb_size_kb": 420.3,
+      "vertex_count": 3008,
+      "face_count": 3034,
+      "measurements_cm": {
+        "chest_cm": 103.6,
+        "waist_cm": 78.1,
+        "shoulder_cm": 46.0,
+        "body_length_cm": 64.1
+      }
+    },
+    "M": {
+      "size": "M",
+      "size_scale": 1.0,
+      "glb_path": "catalog/garments/classic-pique-polo/classic-pique-polo_M.glb",
+      "glb_size_kb": 420.3,
+      "vertex_count": 3008,
+      "face_count": 3034,
+      "measurements_cm": {
+        "chest_cm": 112.6,
+        "waist_cm": 84.9,
+        "shoulder_cm": 50.0,
+        "body_length_cm": 65.4
+      }
+    },
+    "L": {
+      "size": "L",
+      "size_scale": 1.09,
+      "glb_path": "catalog/garments/classic-pique-polo/classic-pique-polo_M.glb",
+      "glb_size_kb": 420.3,
+      "vertex_count": 3008,
+      "face_count": 3034,
+      "measurements_cm": {
+        "chest_cm": 122.7,
+        "waist_cm": 92.5,
+        "shoulder_cm": 54.5,
+        "body_length_cm": 66.9
+      }
+    },
+    "XL": {
+      "size": "XL",
+      "size_scale": 1.18,
+      "glb_path": "catalog/garments/classic-pique-polo/classic-pique-polo_M.glb",
+      "glb_size_kb": 420.3,
+      "vertex_count": 3008,
+      "face_count": 3034,
+      "measurements_cm": {
+        "chest_cm": 132.9,
+        "waist_cm": 100.2,
+        "shoulder_cm": 59.0,
+        "body_length_cm": 68.3
+      }
+    }
+  }
+}

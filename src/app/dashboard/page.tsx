@@ -45,18 +45,34 @@ export default async function DashboardPage() {
           </div>
         </div>
 
-        {/* Protected Content Example */}
+        {/* Quick Links */}
         <div className="bg-card border border-line rounded-2xl p-8">
-          <h2 className="text-xl font-serif text-ink mb-4">Protected Content</h2>
+          <h2 className="text-xl font-serif text-ink mb-4">Your Digital Twin Studio</h2>
           <p className="text-mute mb-6">
-            This page is protected by authentication middleware. Only authenticated
-            users can see this content.
+            Upload your 4 photos to build your 3D avatar, inspect your measurements, or try on garments in 3D.
           </p>
-          <div className="bg-bg border border-line rounded-lg p-4">
-            <p className="text-sm text-ink">
-              Try signing out and accessing <code className="font-mono bg-line px-2 py-1 rounded">/dashboard</code> directly.
-              You'll be redirected to the login page automatically.
-            </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Link href="/try-on" className="btn btn-primary flex justify-center items-center">
+              <span>Open 3D Try-On Studio →</span>
+            </Link>
+            <Link
+              href="/profile"
+              className="rounded-full border border-line bg-bg px-6 py-3 text-center text-sm text-ink hover:border-ink transition-colors"
+            >
+              View Profile &amp; 3D Avatar
+            </Link>
+            <Link
+              href="/create-avatar"
+              className="rounded-full border border-line bg-bg px-6 py-3 text-center text-sm text-ink hover:border-ink transition-colors"
+            >
+              Create / Update Avatar Photos
+            </Link>
+            <Link
+              href="/shop"
+              className="rounded-full border border-line bg-bg px-6 py-3 text-center text-sm text-ink hover:border-ink transition-colors"
+            >
+              Browse Shop Catalog
+            </Link>
           </div>
         </div>
       </div>

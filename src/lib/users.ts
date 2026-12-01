@@ -109,3 +109,8 @@ export async function upsertGoogleUser(email: string, name: string): Promise<{ i
     throw e;
   }
 }
+
+/** Deletes the user entity stored under their email key. */
+export async function deleteUserByEmail(email: string): Promise<void> {
+  await db.delete(userKey(email));
+}

@@ -1,0 +1,78 @@
+{
+  "garment_id": "tapered-athletic-joggers",
+  "name": "Tapered French Terry Joggers",
+  "brand_style": "Zara Athleisure",
+  "shop_type": "Pants",
+  "price": 74.0,
+  "description": "Tapered French terry athletic joggers with ribbed ankle cuffs.",
+  "category": "bottom",
+  "rig_version": "smplx_v1.2",
+  "skeleton_joints": 22,
+  "fabric_type": "80% Cotton / 20% Polyester Terry",
+  "fabric_stretch_pct": {
+    "warp": 5.0,
+    "weft": 14.0
+  },
+  "thickness_mm": 2.4,
+  "ease_cm": {
+    "waist": 3.5,
+    "hips": 5.5
+  },
+  "color_hex": "#3B4252",
+  "sizes": [
+    "S",
+    "M",
+    "L",
+    "XL"
+  ],
+  "variants": {
+    "S": {
+      "size": "S",
+      "glb_path": "catalog/garments/tapered-athletic-joggers/tapered-athletic-joggers_S.glb",
+      "glb_size_kb": 241.0,
+      "vertex_count": 2336,
+      "face_count": 4384,
+      "measurements_cm": {
+        "waist_cm": 81.8,
+        "hips_cm": 95.2,
+        "inseam_cm": 67.0
+      }
+    },
+    "M": {
+      "size": "M",
+      "glb_path": "catalog/garments/tapered-athletic-joggers/tapered-athletic-joggers_M.glb",
+      "glb_size_kb": 241.0,
+      "vertex_count": 2336,
+      "face_count": 4384,
+      "measurements_cm": {
+        "waist_cm": 88.2,
+        "hips_cm": 102.7,
+        "inseam_cm": 67.0
+      }
+    },
+    "L": {
+      "size": "L",
+      "glb_path": "catalog/garments/tapered-athletic-joggers/tapered-athletic-joggers_L.glb",
+      "glb_size_kb": 240.9,
+      "vertex_count": 2336,
+      "face_count": 4384,
+      "measurements_cm": {
+        "waist_cm": 95.4,
+        "hips_cm": 111.2,
+        "inseam_cm": 67.0
+      }
+    },
+    "XL": {
+      "size": "XL",
+      "glb_path": "catalog/garments/tapered-athletic-joggers/tapered-athletic-joggers_XL.glb",
+      "glb_size_kb": 241.0,
+      "vertex_count": 2336,
+      "face_count": 4384,
+      "measurements_cm": {
+        "waist_cm": 102.6,
+        "hips_cm": 119.8,
+        "inseam_cm": 67.0
+      }
+    }
+  }
+}

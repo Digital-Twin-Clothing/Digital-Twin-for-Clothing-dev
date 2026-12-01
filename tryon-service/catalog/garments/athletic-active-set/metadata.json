@@ -1,0 +1,89 @@
+{
+  "garment_id": "athletic-active-set",
+  "name": "Performance Active Tank & Shorts",
+  "brand_style": "Gymshark Seamless",
+  "shop_type": "Sets & Jumpsuits",
+  "price": 68.0,
+  "description": "Form-fitting athletic crop tank and matching training shorts built from four-way stretch performance knit.",
+  "category": "top",
+  "rest_pose": "t_pose",
+  "flatten_root_transform": true,
+  "source_license": "MIT (TechAngelX/softwear)",
+  "rig_version": "smplx_v1.2",
+  "skeleton_joints": 22,
+  "fabric_type": "88% Nylon / 12% Elastane",
+  "fabric_stretch_pct": {
+    "warp": 12.0,
+    "weft": 24.0
+  },
+  "thickness_mm": 1.0,
+  "ease_cm": {
+    "chest": 1.5,
+    "waist": 2.0
+  },
+  "color_hex": "#3B4A59",
+  "sizes": [
+    "S",
+    "M",
+    "L",
+    "XL"
+  ],
+  "variants": {
+    "S": {
+      "size": "S",
+      "size_scale": 0.92,
+      "glb_path": "catalog/garments/athletic-active-set/athletic-active-set_M.glb",
+      "glb_size_kb": 1828.8,
+      "vertex_count": 17074,
+      "face_count": 26704,
+      "measurements_cm": {
+        "chest_cm": 78.3,
+        "waist_cm": 81.1,
+        "shoulder_cm": 35.0,
+        "body_length_cm": 71.3
+      }
+    },
+    "M": {
+      "size": "M",
+      "size_scale": 1.0,
+      "glb_path": "catalog/garments/athletic-active-set/athletic-active-set_M.glb",
+      "glb_size_kb": 1828.8,
+      "vertex_count": 17074,
+      "face_count": 26704,
+      "measurements_cm": {
+        "chest_cm": 85.1,
+        "waist_cm": 88.2,
+        "shoulder_cm": 38.0,
+        "body_length_cm": 72.8
+      }
+    },
+    "L": {
+      "size": "L",
+      "size_scale": 1.09,
+      "glb_path": "catalog/garments/athletic-active-set/athletic-active-set_M.glb",
+      "glb_size_kb": 1828.8,
+      "vertex_count": 17074,
+      "face_count": 26704,
+      "measurements_cm": {
+        "chest_cm": 92.8,
+        "waist_cm": 96.1,
+        "shoulder_cm": 41.4,
+        "body_length_cm": 74.4
+      }
+    },
+    "XL": {
+      "size": "XL",
+      "size_scale": 1.18,
+      "glb_path": "catalog/garments/athletic-active-set/athletic-active-set_M.glb",
+      "glb_size_kb": 1828.8,
+      "vertex_count": 17074,
+      "face_count": 26704,
+      "measurements_cm": {
+        "chest_cm": 100.4,
+        "waist_cm": 104.1,
+        "shoulder_cm": 44.8,
+        "body_length_cm": 76.1
+      }
+    }
+  }
+}

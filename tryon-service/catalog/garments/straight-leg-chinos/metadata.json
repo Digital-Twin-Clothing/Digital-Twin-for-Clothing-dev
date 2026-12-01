@@ -1,0 +1,78 @@
+{
+  "garment_id": "straight-leg-chinos",
+  "name": "Straight-Leg Cotton Chinos",
+  "brand_style": "Old Navy Tailored",
+  "shop_type": "Pants",
+  "price": 88.0,
+  "description": "Tailored stretch cotton twill chinos with clean straight leg.",
+  "category": "bottom",
+  "rig_version": "smplx_v1.2",
+  "skeleton_joints": 22,
+  "fabric_type": "98% Cotton Twill / 2% Elastane",
+  "fabric_stretch_pct": {
+    "warp": 1.0,
+    "weft": 3.0
+  },
+  "thickness_mm": 2.1,
+  "ease_cm": {
+    "waist": 2.5,
+    "hips": 4.0
+  },
+  "color_hex": "#A68E74",
+  "sizes": [
+    "S",
+    "M",
+    "L",
+    "XL"
+  ],
+  "variants": {
+    "S": {
+      "size": "S",
+      "glb_path": "catalog/garments/straight-leg-chinos/straight-leg-chinos_S.glb",
+      "glb_size_kb": 237.0,
+      "vertex_count": 2336,
+      "face_count": 4384,
+      "measurements_cm": {
+        "waist_cm": 82.4,
+        "hips_cm": 95.8,
+        "inseam_cm": 69.0
+      }
+    },
+    "M": {
+      "size": "M",
+      "glb_path": "catalog/garments/straight-leg-chinos/straight-leg-chinos_M.glb",
+      "glb_size_kb": 237.0,
+      "vertex_count": 2336,
+      "face_count": 4384,
+      "measurements_cm": {
+        "waist_cm": 88.8,
+        "hips_cm": 103.3,
+        "inseam_cm": 69.0
+      }
+    },
+    "L": {
+      "size": "L",
+      "glb_path": "catalog/garments/straight-leg-chinos/straight-leg-chinos_L.glb",
+      "glb_size_kb": 237.0,
+      "vertex_count": 2336,
+      "face_count": 4384,
+      "measurements_cm": {
+        "waist_cm": 96.0,
+        "hips_cm": 111.9,
+        "inseam_cm": 69.0
+      }
+    },
+    "XL": {
+      "size": "XL",
+      "glb_path": "catalog/garments/straight-leg-chinos/straight-leg-chinos_XL.glb",
+      "glb_size_kb": 237.0,
+      "vertex_count": 2336,
+      "face_count": 4384,
+      "measurements_cm": {
+        "waist_cm": 103.2,
+        "hips_cm": 120.4,
+        "inseam_cm": 69.0
+      }
+    }
+  }
+}

@@ -1,4 +1,4 @@
-const WORDS = ["Front", "Back", "Side", "T‑pose", "Reconstruct", "Try on", "Fit"];
+const WORDS = ["Front", "Back", "Left side", "Right side", "Reconstruct", "Try on 3D", "Fit"];
 
 /** Infinite ticker — the word list is rendered twice so the loop is seamless. Pauses on hover. */
 export function Marquee() {

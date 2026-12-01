@@ -3,6 +3,9 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth-helpers";
 import { db } from "@/lib/db";
 import { formatHeight } from "@/lib/height";
+import { fetchLiveAvatarProfile, reconstructUserAvatar, userAvatarId } from "@/lib/tryon";
+import { ProfileAvatarSection } from "@/components/tryon/ProfileAvatarSection";
+import { ProfileDataControls } from "@/components/tryon/ProfileDataControls";
 
 const SLOTS = [
   ["front", "Front"],
@@ -18,7 +21,17 @@ export default async function ProfilePage() {
   const [record] = await db.get(db.key(["AvatarPhotos", user.id]));
   const photos: Record<string, string> = record?.photos ?? {};
   const hasPhotos = SLOTS.some(([slot]) => photos[slot]);
+  const allPhotosUploaded = record?.status === "uploaded";
   const updatedAt: Date | undefined = record?.updatedAt;
+
+  const avatarId = userAvatarId(user.id);
+  let liveAvatar = await fetchLiveAvatarProfile(avatarId);
+  if (!liveAvatar && allPhotosUploaded) {
+    const state = await reconstructUserAvatar(user.id);
+    if (state?.avatarStatus === "ready") {
+      liveAvatar = await fetchLiveAvatarProfile(avatarId);
+    }
+  }
 
   return (
     <div className="min-h-screen bg-bg">
@@ -44,6 +57,14 @@ export default async function ProfilePage() {
             </div>
           )}
         </div>
+
+        <ProfileAvatarSection
+          avatarId={avatarId}
+          initialReady={!!liveAvatar}
+          hasPhotos={allPhotosUploaded}
+          initialMeasurements={liveAvatar?.measurements_cm ?? record?.measurementsCm ?? null}
+          initialMode={liveAvatar?.reconstruction_mode ?? record?.reconstructionMode ?? null}
+        />
 
         <div className="mb-6 flex items-end justify-between gap-4">
           <div>
@@ -89,6 +110,8 @@ export default async function ProfilePage() {
             You haven&apos;t uploaded any photos yet.
           </p>
         )}
+
+        <ProfileDataControls hasAvatarData={hasPhotos || !!liveAvatar} />
       </div>
     </div>
   );

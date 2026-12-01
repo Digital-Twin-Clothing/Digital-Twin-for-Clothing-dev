@@ -17,6 +17,7 @@ export default function SignupPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
+  const [devVerificationUrl, setDevVerificationUrl] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -57,6 +58,7 @@ export default function SignupPage() {
         return;
       }
 
+      setDevVerificationUrl(typeof data.devVerificationUrl === "string" ? data.devVerificationUrl : null);
       setSent(true);
     } catch (err) {
       setError("An error occurred. Please try again.");
@@ -70,10 +72,23 @@ export default function SignupPage() {
       <div className="min-h-screen bg-bg flex items-center justify-center px-4 py-12">
         <div className="w-full max-w-md text-center">
           <h1 className="text-3xl font-serif text-ink mb-3">Check your email</h1>
-          <p className="text-mute text-sm mb-8">
+          <p className="text-mute text-sm mb-6">
             We sent a verification link to <span className="text-ink">{formData.email}</span>.
             Click it to activate your account, then sign in.
           </p>
+          {devVerificationUrl && (
+            <div className="mb-6 rounded-xl border border-line bg-card p-4 text-left text-xs text-mute">
+              <p className="font-medium text-ink mb-2">
+                Local dev mode (no RESEND_API_KEY configured)
+              </p>
+              <a
+                href={devVerificationUrl}
+                className="inline-block rounded-full bg-ink px-4 py-2 text-xs font-medium text-bg hover:opacity-90"
+              >
+                Verify my account now →
+              </a>
+            </div>
+          )}
           <Link href="/login" className="text-ink underline underline-offset-4">
             Go to sign in
           </Link>
