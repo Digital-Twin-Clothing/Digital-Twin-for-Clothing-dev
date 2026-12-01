@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth-helpers";
 import { db } from "@/lib/db";
 import { formatHeight } from "@/lib/height";
+import { AvatarModel } from "@/components/avatar/AvatarModel";
 
 const SLOTS = [
   ["front", "Front"],
@@ -62,6 +63,15 @@ export default async function ProfilePage() {
             {hasPhotos ? "Replace photos" : "Upload photos"}
           </Link>
         </div>
+
+        {record?.avatarGlbPath && (
+          <section className="mb-10">
+            <h2 className="mb-4 font-serif text-2xl text-ink">Your 3D avatar</h2>
+            <AvatarModel
+              src={`/api/avatar/model?v=${record.avatarUpdatedAt instanceof Date ? record.avatarUpdatedAt.getTime() : 0}`}
+            />
+          </section>
+        )}
 
         {hasPhotos ? (
           <ul className="grid grid-cols-2 gap-5 md:grid-cols-4">

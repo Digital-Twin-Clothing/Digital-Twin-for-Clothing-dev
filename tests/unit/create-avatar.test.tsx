@@ -112,9 +112,11 @@ describe("CreateAvatarPage", () => {
     expect(await screen.findByText("Photos uploaded successfully!", {}, { timeout: 4000 })).toBeTruthy();
     expect(alertSpy).not.toHaveBeenCalled();
 
-    // one request per photo, all sharing one batch id
-    expect(fetchSpy).toHaveBeenCalledTimes(4);
-    const bodies = fetchSpy.mock.calls.map((c: any[]) => c[1].body as FormData);
+    // one request per photo, followed by one request to start model generation
+    const uploadCalls = fetchSpy.mock.calls.filter((c: any[]) => c[0] === "/api/avatar-photos");
+    expect(uploadCalls).toHaveLength(4);
+    expect(fetchSpy).toHaveBeenCalledWith("/api/avatar-photos/process", { method: "POST" });
+    const bodies = uploadCalls.map((c: any[]) => c[1].body as FormData);
     expect(bodies.map((b) => b.get("slot")).sort()).toEqual(["back", "front", "left", "right"]);
     expect(new Set(bodies.map((b) => b.get("batch"))).size).toBe(1);
     expect(bodies.every((b) => b.get("heightCm") === "175")).toBe(true);
