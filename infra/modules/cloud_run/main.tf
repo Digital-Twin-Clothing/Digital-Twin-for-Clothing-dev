@@ -100,10 +100,25 @@ resource "google_cloud_run_v2_service" "app" {
       }
 
       env {
+        name  = "TWIN_WORKER_URL"
+        value = var.twin_worker_url
+      }
+
+      env {
         name = "RESEND_API_KEY"
         value_source {
           secret_key_ref {
             secret  = var.resend_api_key_secret_id
+            version = "latest"
+          }
+        }
+      }
+
+      env {
+        name = "TWIN_WORKER_TOKEN"
+        value_source {
+          secret_key_ref {
+            secret  = var.twin_worker_token_secret_id
             version = "latest"
           }
         }

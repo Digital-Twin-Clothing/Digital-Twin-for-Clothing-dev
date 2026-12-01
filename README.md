@@ -26,7 +26,7 @@ The goal is to take the guesswork out of online clothes shopping. Instead of rel
 |---|---|
 | Frontend | Next.js, TypeScript, Tailwind CSS, React Three Fiber / Three.js |
 | Backend | Python, FastAPI |
-| Infrastructure | Modal (GPU inference), Supabase (auth, database, file storage) |
+| Infrastructure | Google Cloud Run, private G2/L4 GPU VM, Firestore, Cloud Storage, Secret Manager |
 | Computer vision & ML | OpenCV, MediaPipe (pose detection, background segmentation), SMPL-X, PyTorch |
 | 3D garment pipeline | Blender, GLB/glTF, Linear Blend Skinning, collision correction |
 
@@ -48,3 +48,11 @@ docker run --rm -p 8080:8080 \
 ```
 
 For Google Cloud Build, use the repository root (`.`) as the build context and the root-level `Dockerfile`. When deploying to Cloud Run, provide `AUTH_SECRET` as a runtime environment variable or Secret Manager secret. Cloud Run sets `PORT` for the container automatically.
+
+## GPU avatar worker
+
+The dev Terraform environment provisions a private `g2-standard-4` VM in `us-east4-a` for avatar inference. It has no public IP; the app reaches port 8000 over the VPC, and administrators connect through IAP. The VM uses a persistent disk for licensed CameraHMR and SMPL-X files and reads its API token from Secret Manager.
+
+The main-branch `Avatar worker (dev)` workflow builds and pushes `ml1/Dockerfile` to Artifact Registry when `ml1/` changes. Run that workflow successfully before applying the infrastructure for the first time, since the VM pulls the `latest` image on startup. A running VM does not automatically adopt new image versions; restart it after a worker image update. Copy licensed model files to `/var/lib/avatar-models` on the VM before using inference.
+
+The G2 VM and persistent disk can incur significant ongoing charges. Terraform configuration does not create resources until an authorized operator runs `terraform apply`; review the plan and current GPU pricing first. Real CameraHMR inference and the cloud startup sequence still require validation after provisioning.

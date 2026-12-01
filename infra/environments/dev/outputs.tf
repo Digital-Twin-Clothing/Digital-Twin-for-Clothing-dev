@@ -13,6 +13,11 @@ output "data_vm_internal_ip" {
   value       = module.data.internal_ip
 }
 
+output "twin_worker_internal_ip" {
+  description = "Private address of the GPU avatar worker"
+  value       = module.twin_worker.internal_ip
+}
+
 output "app_bucket" {
   value = google_storage_bucket.app_storage.name
 }
