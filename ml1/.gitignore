@@ -8,3 +8,19 @@
 my_views/
 output_*/
 data/
+jobs/
+_prepared/
+_idempotency/
+# user photos and per-user outputs
+*.jpg
+*.jpeg
+*.png
+*.webp
+*.heic
+body.json
+user_input.json
+status.json
+fused_body_*.json
+# secrets
+.env
+*.token
