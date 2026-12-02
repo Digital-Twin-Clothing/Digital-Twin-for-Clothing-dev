@@ -32,8 +32,8 @@ This folder holds the ML1 code for the Twin Worker: four photos (front, back, le
 | `test_api_contract.py` | End-to-end test of a running worker with real photos (auth, idempotency, 202, polling, GLB download) |
 | `load_body_data.py` | Early test script: rebuilds one body from saved betas |
 | `cameraHMR_ml1_changes.patch` | Our changes to CameraHMR (largest-person selection, per-view JSON output, device/worker settings, renderer fixes) |
-| `requirements-ml1.txt` | Python packages, with the install order that works |
-| `environment-windows-freeze.txt` | Exact working Windows environment (`pip freeze`) |
+| `requirements-ml1.txt` | Python package pins and install order; full installation still needs validation |
+| `environment-windows-freeze.txt` | Snapshot of the earlier Windows environment, not the current package pins |
 | `Dockerfile` | Linux/AMD64 GPU image (untested) |
 
 ## Job folder (the contract between `api.py` and `create_twin.py`)
@@ -94,7 +94,7 @@ GET  /health                   -> {"ok": true}  (no token)
 | `ML1_DETECTOR_DEVICE` | `cpu` | Person detector device; `cuda` on a GPU with enough memory (Dockerfile uses `cuda`) |
 | `ML1_NUM_WORKERS` | `0` | DataLoader workers (keep 0 on Windows) |
 | `ML1_JOBS_DIR` | `jobs/` next to the scripts | Where job folders are created |
-| `ML1_ALLOWED_ORIGINS` | `*` | Website origins allowed by CORS |
+| `ML1_ALLOWED_ORIGINS` | unset (CORS disabled) | Comma-separated browser origins, only if browser clients need direct worker access |
 
 ## Setup
 
@@ -105,7 +105,7 @@ GET  /health                   -> {"ok": true}  (no token)
    git checkout 65d11a0640d23c60f55ec82ae54298e9e7e549e0
    git apply ../Digital-Twin-for-Clothing-dev/ml1/cameraHMR_ml1_changes.patch
    ```
-2. Create a Python 3.10 environment and install `requirements-ml1.txt` in the order at the top of that file (PyTorch 2.0.0 + CUDA 11.8 first, then Detectron2 without build isolation).
+2. Create a Python 3.10 environment and install `requirements-ml1.txt` in the order at the top of that file (PyTorch 2.0.0 + CUDA 11.8 first, then Detectron2 without build isolation). The current dependency pins have not yet been validated as a complete install.
 3. Copy `create_twin.py`, `fuse_views.py`, `api.py`, `validate_twin.py` and `test_api_contract.py` into the CameraHMR folder. Always run from that folder: CameraHMR's paths are relative (`data/...`).
 4. Download the licensed model files (next section).
 
@@ -149,6 +149,7 @@ From the CameraHMR folder (after setup):
 
 ```
 python create_twin.py jobs/<job_id>                 # one twin from the command line
+python fuse_views.py --height-m 1.753               # legacy per-view JSON workflow; height required
 python validate_twin.py jobs/<job_id>               # check the GLB and measurements; prints RESULT
 set ML1_API_TOKEN=<secret>                          # Windows (export on Linux)
 uvicorn api:app --host 0.0.0.0 --port 8000          # the worker; docs at http://localhost:8000/docs

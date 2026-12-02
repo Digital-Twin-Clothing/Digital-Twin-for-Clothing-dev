@@ -63,7 +63,9 @@ check(len(job_id) == 32 and all(c in "0123456789abcdef" for c in job_id), "job_i
 check(body.get("status") == "queued", "status is queued")
 r2 = requests.post(f"{base}/twins", files=files(), data={"height_cm": height}, headers={**auth, "Idempotency-Key": key})
 check(r2.status_code == 202 and r2.json().get("job_id") == job_id, "same Idempotency-Key -> same job_id")
-r3 = requests.post(f"{base}/twins", files=files(), data={"height_cm": str(float(height) + 1)}, headers={**auth, "Idempotency-Key": key})
+height_value = float(height)
+different_height = height_value - 0.1 if height_value >= 175 else height_value + 0.1
+r3 = requests.post(f"{base}/twins", files=files(), data={"height_cm": str(different_height)}, headers={**auth, "Idempotency-Key": key})
 check(r3.status_code == 409, f"same key, different request -> 409 (got {r3.status_code})")
 
 t0, seen = time.time(), set()

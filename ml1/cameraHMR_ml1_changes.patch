@@ -50,14 +50,10 @@ diff --git a/mesh_estimator.py b/mesh_estimator.py
 index d162c7d..f44483c 100644
 --- a/mesh_estimator.py
 +++ b/mesh_estimator.py
-@@ -154,32 +154,81 @@ class HumanMeshEstimator:
+@@ -154,32 +154,61 @@ class HumanMeshEstimator:
          bbox_scale = (boxes[:, 2:4] - boxes[:, 0:2]) / 200.0 
          bbox_center = (boxes[:, 2:4] + boxes[:, 0:2]) / 2.0
  
-+        #Starting values for greatest_area and best_index. What’s a safe starting area that any real box will beat?
-+        #The for i in range(len(boxes)): loop that computes the area and updates both variables when it’s bigger.
-+        #A print of best_index and greatest_area.
-+
 +        greatest_area = 0
 +        best_index = 0
 +        for i in range(len(boxes)):
@@ -65,8 +61,6 @@ index d162c7d..f44483c 100644
 +            if area > greatest_area:
 +                greatest_area = area
 +                best_index = i
-+
-+        print("Best index:", best_index, "Greatest area:", greatest_area)
 +
          # Get Camera intrinsics using HumanFoV Model
          cam_int = self.get_cam_intrinsics(img_cv2)
@@ -81,22 +75,15 @@ index d162c7d..f44483c 100644
              img_h, img_w = batch['img_size'][0]
              with torch.no_grad():
                  out_smpl_params, out_cam, focal_length_ = self.model(batch)
-+                # Print the keys of the output SMPL parameters for debugging purposes
-+                for key in out_smpl_params:
-+                    print(key)
-+                print(out_smpl_params["betas"].shape)
-+
+
 +                betas_out_smpl_params = out_smpl_params["betas"]
 +                person_betas = betas_out_smpl_params[best_index]
 +
 +                beta_list = [] #create a list to store the betas
 +
 +                for i in range(len(person_betas)): 
-+                    print("beta index:", i, "beta:", person_betas[i])
 +                    beta_list.append(person_betas[i].item())
 +                
-+                print(type(beta_list[0])) # Check the type of the first beta value
-+
 +                # Create a dictionary to store the body data including the beta list
 +                body_data = {
 +                    "filename": img_path,
@@ -108,13 +95,6 @@ index d162c7d..f44483c 100644
 +
 +                with open(json_fname, "w") as file:
 +                    json.dump(body_data, file)
-+
-+                with open(json_fname, "r") as file:
-+                    loaded_body_data = json.load(file)
-+                    #adding a line that prints only the beta list from your data dictionary
-+                    print("Beta list:", loaded_body_data["Beta_list"])
-+
- 
              output_vertices, output_joints, output_cam_trans = self.get_output_mesh(out_smpl_params, out_cam, batch)
  
 -            mesh = trimesh.Trimesh(output_vertices[0].cpu().numpy() , self.body_model.faces,

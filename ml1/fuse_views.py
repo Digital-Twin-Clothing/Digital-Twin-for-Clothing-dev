@@ -1,4 +1,5 @@
 import json
+import math
 import numpy as np
 import torch
 import smplx
@@ -14,19 +15,11 @@ SMPLX_MODEL_FOLDER = os.environ.get(
     os.path.join(HERE, "data", "models", "smplx_neutral_head", "models_lockedhead"),
 )
 
-# User inputs (later these come from the front end via user_input.json)
-USER_HEIGHT_M = 1.753
-USER_WAIST_CM = 86.4 # from pants size 34 (label, not a tape measurement)
-USER_HIPS_CM = 92.0 # from pants size 36 (label, not a tape measurement)
-
 #Function to load beta values from a JSON file. 
 def load_betas(fname):
     with open(fname, "r") as file:
         loaded_data = json.load(file)
-        print(f"Beta list {fname}: ", loaded_data["Beta_list"])
-
         saved_betas = loaded_data.get("Beta_list")
-        print(f"Data type of saved_betas {fname}: ", type(saved_betas))
 
     return saved_betas
 
@@ -151,6 +144,16 @@ def measure_waist_hips(mesh, joints, steps=25):
     }
 
 if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Fuse four CameraHMR body-shape JSON files.")
+    parser.add_argument("--height-m", type=float, required=True, help="measured subject height in meters")
+    parser.add_argument("--waist-cm", type=float, help="optional user-provided waist measurement in centimeters")
+    parser.add_argument("--hips-cm", type=float, help="optional user-provided hip measurement in centimeters")
+    args = parser.parse_args()
+    if not math.isfinite(args.height_m) or args.height_m <= 0:
+        parser.error("--height-m must be a positive finite number")
+
     front_betas = load_betas("front_body_data.json")
     left_betas = load_betas("left_body_data.json")
     right_betas = load_betas("right_body_data.json")
@@ -171,7 +174,6 @@ if __name__ == "__main__":
         json.dump(fused_body_data, file, indent=2)
 
     print(len(fused_betas))
-    print(fused_betas[0])
     fused_betas = torch.tensor(fused_betas)
     fused_betas = fused_betas.reshape(1, fused_betas.shape[0])
     print("Reshaped saved_betas shape:", fused_betas.shape)
@@ -189,7 +191,7 @@ if __name__ == "__main__":
 
 
     #Because I am returning two values, the call has to unpack both:
-    scaled_vertices, scale_factor = scale_to_height(vertices, USER_HEIGHT_M)
+    scaled_vertices, scale_factor = scale_to_height(vertices, args.height_m)
     print(type(scaled_vertices), scaled_vertices.shape)
     print("Scaled height (m):", measure_height(scaled_vertices))
     print("Scale factor:", scale_factor)
@@ -218,17 +220,13 @@ if __name__ == "__main__":
     with open("fused_body_joints.json", "w") as file:
         json.dump({"units": "meters", "up_axis": "y", "joints": joint_data}, file, indent=2)
 
-    # Waist and hips: slice the scaled mesh at joint heights
-    waist_y = joints[3, 1]
-    waist_cm = measure_circumference(mesh, waist_y)
-
-    hips_y = joints[0, 1]
-    hips_cm = measure_circumference(mesh, hips_y)
+    girths = measure_waist_hips(mesh, joints)
+    waist_cm = girths["waist_cm"]
+    hips_cm = girths["hips_cm"]
 
     print("Estimated waist (cm):", waist_cm)
     print("Estimated hips (cm):", hips_cm)
 
-    #metadata. Fill in waist/hips on your laptop only (cord estimates, in cm)
     metadata = {
         "mesh_file": "fused_betas_body.glb",
         "personalized": True,
@@ -238,16 +236,18 @@ if __name__ == "__main__":
         "up_axis": "y",
         "pose": "T-pose (SMPL-X rest pose, arms out)",
         "body_model": "SMPL-X neutral, 16 betas",
-        "height_m": {"value": USER_HEIGHT_M, "type": "user-entered", "note": "5'9\" self-reported"},
+        "height_m": {"value": args.height_m, "type": "user-entered"},
         "mesh_height_before_scaling_m": body_height,
         "scale_factor": scale_factor,
-        "waist_cm": {"value": USER_WAIST_CM, "type": "estimated", "note": "from pants size 34; labels often run 1-2 in small"},
-        "hips_cm": {"value": USER_HIPS_CM, "type": "estimated", "note": "from pants size 36 (label, not a tape measurement)"},
+        "waist_cm": None if args.waist_cm is None else {"value": args.waist_cm, "type": "user-entered"},
+        "hips_cm": None if args.hips_cm is None else {"value": args.hips_cm, "type": "user-entered"},
         "chest_cm": None,
         "estimated_from_mesh": {
             "waist_cm": waist_cm,
             "hips_cm": hips_cm,
-            "method": "horizontal slice of the scaled mesh at the spine1 (waist) and pelvis (hips) joint heights"
+            "method": "convex-hull girths scanned between torso joints",
+            "waist_height_m": girths["waist_height_m"],
+            "hips_height_m": girths["hips_height_m"],
         },
         "other_files": {
             "fused_body_data.json": "fused_betas: 16 SMPL-X shape values; num_betas; views used; method",

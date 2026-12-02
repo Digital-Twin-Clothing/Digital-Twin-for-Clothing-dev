@@ -39,6 +39,7 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setitem(sys.modules, "create_twin", stub)
     monkeypatch.setenv("ML1_JOBS_DIR", str(tmp_path / "jobs"))
     monkeypatch.setenv("ML1_API_TOKEN", TOKEN)
+    monkeypatch.delenv("ML1_ALLOWED_ORIGINS", raising=False)
     sys.modules.pop("api", None)
     import api
     from fastapi.testclient import TestClient
@@ -78,6 +79,11 @@ def wait_done(client, job_id):
 def test_health_needs_no_token(client):
     r = client.get("/health")
     assert r.status_code == 200 and r.json() == {"ok": True}
+
+
+def test_cors_is_disabled_by_default(client):
+    response = client.get("/health", headers={"Origin": "https://untrusted.example"})
+    assert "access-control-allow-origin" not in response.headers
 
 
 def test_create_returns_202_and_hex_job_id(client):

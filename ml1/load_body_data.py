@@ -6,10 +6,8 @@ import trimesh
 #loading the body json data as a file
 with open("_body_data.json", "r") as file:
     loaded_body_data = json.load(file)
-    print("Beta list:", loaded_body_data["Beta_list"])
 
     saved_betas = loaded_body_data["Beta_list"]
-    print("Data type of saved_betas: ", type(saved_betas))
     
     saved_betas = torch.tensor(saved_betas)
     print("Tensor type:", type(saved_betas),"\n" + "Tensor shape:", saved_betas.shape)

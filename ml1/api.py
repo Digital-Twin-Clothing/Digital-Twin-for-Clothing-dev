@@ -40,11 +40,16 @@ MAX_PHOTO_BYTES = 10 * 1024 * 1024  # 10 MB, same limit as the upload page
 FORMATS = {"JPEG": ".jpg", "PNG": ".png", "WEBP": ".webp"}  # decided by the file's content, not its name
 
 app = FastAPI(title="Digital Twin ML1 API")
+allowed_origins = [
+    origin.strip()
+    for origin in os.environ.get("ML1_ALLOWED_ORIGINS", "").split(",")
+    if origin.strip()
+]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=os.environ.get("ML1_ALLOWED_ORIGINS", "*").split(","),
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=allowed_origins,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Authorization", "Content-Type", "Idempotency-Key"],
 )
 
 # One twin at a time: CameraHMR needs most of a laptop GPU's memory
