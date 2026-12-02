@@ -1,4 +1,5 @@
 import json
+import numpy as np
 import torch
 import smplx
 import trimesh
@@ -18,7 +19,7 @@ USER_HEIGHT_M = 1.753
 USER_WAIST_CM = 86.4 # from pants size 34 (label, not a tape measurement)
 USER_HIPS_CM = 92.0 # from pants size 36 (label, not a tape measurement)
 
-#Function to load beta values from a JSON file.
+#Function to load beta values from a JSON file. 
 def load_betas(fname):
     with open(fname, "r") as file:
         loaded_data = json.load(file)
@@ -48,7 +49,7 @@ def measure_height(vertices):
     height = (y_max - y_min).item()
     return height
 
-#Function to scale the vertices to a target height.
+#Function to scale the vertices to a target height. 
 def scale_to_height(vertices, target_height):
     current_height = measure_height(vertices)
     scale_factor = target_height / current_height
@@ -70,6 +71,84 @@ def measure_circumference(mesh, y):
     circumference_cm = cross_section.length * 100
     return circumference_cm
 
+
+
+# --- Tape-measure style girths (added Dec 1 after validating the measurement heights) ---
+# A single slice at one joint height turned out to be the wrong place: the pelvis joint sits
+# about 10 cm above the widest part of the hips, and spine1 a few cm below the narrowest waist.
+# So we scan a band of heights between joints and take the smallest (waist) or largest (hips)
+# girth. "Girth" is the convex hull of the slice, like a tape measure that bridges hollows.
+
+SMPLX_JOINT = {"pelvis": 0, "left_hip": 1, "right_hip": 2, "spine1": 3, "spine2": 6}
+
+
+def _convex_hull_perimeter(points_2d):
+    # Andrew's monotone chain; points_2d is an (N, 2) array of x/z coordinates
+    pts = sorted(map(tuple, points_2d))
+    if len(pts) < 3:
+        return 0.0
+
+    def cross(o, a, b):
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+
+    lower, upper = [], []
+    for p in pts:
+        while len(lower) >= 2 and cross(lower[-2], lower[-1], p) <= 0:
+            lower.pop()
+        lower.append(p)
+    for p in reversed(pts):
+        while len(upper) >= 2 and cross(upper[-2], upper[-1], p) <= 0:
+            upper.pop()
+        upper.append(p)
+    hull = lower[:-1] + upper[:-1]
+    total = 0.0
+    for i in range(len(hull)):
+        (x1, z1), (x2, z2) = hull[i], hull[(i + 1) % len(hull)]
+        total += ((x2 - x1) ** 2 + (z2 - z1) ** 2) ** 0.5
+    return total
+
+
+def tape_girth(mesh, y):
+    """Tape-measure girth (cm) of the horizontal slice at height y, and how many separate loops the slice has."""
+    cross_section = mesh.section(plane_origin=[0, y, 0], plane_normal=[0, 1, 0])
+    if cross_section is None:
+        return None, 0
+    loops = cross_section.discrete  # list of (N, 3) closed polylines
+    if len(loops) == 0:
+        return None, 0
+    biggest = max(loops, key=lambda loop: np.linalg.norm(np.diff(loop, axis=0), axis=1).sum())
+    return _convex_hull_perimeter(biggest[:, [0, 2]]) * 100.0, len(loops)
+
+
+def measure_waist_hips(mesh, joints, steps=25):
+    """
+    Waist: smallest girth between spine1 and halfway to spine2 (the abdomen, around the navel).
+    Hips:  largest girth between the hip joints and the pelvis joint (the seat).
+    joints is the (J, 3) array of SMPL-X joints, scaled like the mesh.
+    Returns a dict with values in cm and the heights (m) where they were found.
+    """
+    y_pelvis = float(joints[SMPLX_JOINT["pelvis"], 1])
+    y_hip = float((joints[SMPLX_JOINT["left_hip"], 1] + joints[SMPLX_JOINT["right_hip"], 1]) / 2)
+    y_spine1 = float(joints[SMPLX_JOINT["spine1"], 1])
+    y_spine2 = float(joints[SMPLX_JOINT["spine2"], 1])
+
+    def scan(y_low, y_high):
+        results = []
+        for i in range(steps + 1):
+            y = y_low + (y_high - y_low) * i / steps
+            girth, n_loops = tape_girth(mesh, y)
+            if girth is not None and n_loops == 1:  # one loop = torso only, no legs or arms cut
+                results.append((girth, y))
+        return results
+
+    waist_scan = scan(y_spine1, (y_spine1 + y_spine2) / 2)
+    hips_scan = scan(y_hip, y_pelvis)
+    waist = min(waist_scan) if waist_scan else (None, None)
+    hips = max(hips_scan) if hips_scan else (None, None)
+    return {
+        "waist_cm": waist[0], "waist_height_m": waist[1],
+        "hips_cm": hips[0], "hips_height_m": hips[1],
+    }
 
 if __name__ == "__main__":
     front_betas = load_betas("front_body_data.json")
@@ -115,8 +194,8 @@ if __name__ == "__main__":
     print("Scaled height (m):", measure_height(scaled_vertices))
     print("Scale factor:", scale_factor)
 
-    faces = model.faces
-    print('Faces shape =', faces.shape)
+    faces = model.faces 
+    print('Faces shape =', faces.shape) 
     print(type(faces))
 
     with open("fused_body_tester.obj", "w") as file:
