@@ -571,9 +571,31 @@ function photoMeshes(
   }
   if (!isFinite(xmin)) for (const v of flat) (xmin = Math.min(xmin, pos[v * 3])), (xmax = Math.max(xmax, pos[v * 3]));
 
+  // How much each point faces sideways (0 facing the camera, 1 edge-on). Projecting the photo straight on,
+  // those points would all read the photo's edge column and smear it over the side of the garment.
+  const sideways = new Float32Array(pos.length / 3);
+  {
+    const normal = new Float32Array(pos.length);
+    for (let i = 0; i + 2 < faces.length; i += 3) {
+      const [a, b, c] = [faces[i] * 3, faces[i + 1] * 3, faces[i + 2] * 3];
+      const e1 = [pos[b] - pos[a], pos[b + 1] - pos[a + 1], pos[b + 2] - pos[a + 2]];
+      const e2 = [pos[c] - pos[a], pos[c + 1] - pos[a + 1], pos[c + 2] - pos[a + 2]];
+      const n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+      for (const k of [a, b, c]) for (let d = 0; d < 3; d++) normal[k + d] += n[d];
+    }
+    for (let v = 0; v < sideways.length; v++) {
+      const len = Math.hypot(normal[v * 3], normal[v * 3 + 1], normal[v * 3 + 2]);
+      if (len > 0) sideways[v] = 1 - Math.abs(normal[v * 3 + 2]) / len;
+    }
+  }
+
   const torsoUV = (v: number, map: PhotoMap, mirrored: boolean): [number, number] => {
     const { x0, x1, y0, y1 } = map.torso;
-    const t = (pos[v * 3] - xmin) / Math.max(1e-6, xmax - xmin);
+    let t = (pos[v * 3] - xmin) / Math.max(1e-6, xmax - xmin);
+    // Points facing sideways are moved out past the photo's garment edge, where the photo is filled with
+    // the garment's own colour, so the cloth fades to plain colour there instead of smearing the edge.
+    const g = Math.min(1, Math.max(0, (sideways[v] - 0.5) / 0.4));
+    t += (t >= 0.5 ? 1 : -1) * g * 0.15;
     const k = (ytop - pos[v * 3 + 1]) / Math.max(1e-6, ytop - yhem);
     return [mirrored ? x1 - t * (x1 - x0) : x0 + t * (x1 - x0), y0 + k * (y1 - y0)];
   };

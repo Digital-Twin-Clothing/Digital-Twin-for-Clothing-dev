@@ -3,24 +3,17 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import type { ClothingType, Product } from "@/lib/shop-utils";
-import { replicaFor } from "@/lib/replicas";
-import { GlbThumbnail } from "@/components/tryon/GlbThumbnail";
-
-/** Both kinds can be tried on in 3D: the store replicas and the try-on service's catalog garments. */
-const is3D = (p: Product) => Boolean(p.is3DReady || replicaFor(p));
 
 export function ShopGrid({ products }: { products: Product[] }) {
-  const [active, setActive] = useState<ClothingType | "All" | "3D Ready">("3D Ready");
+  const [active, setActive] = useState<ClothingType | "All">("All");
 
   const types = useMemo(
     () => Array.from(new Set(products.map((p) => p.type))).sort(),
     [products],
   );
-  const has3D = useMemo(() => products.some(is3D), [products]);
 
   const visible = useMemo(() => {
     if (active === "All") return products;
-    if (active === "3D Ready") return products.filter(is3D);
     return products.filter((p) => p.type === active);
   }, [active, products]);
 
@@ -28,11 +21,7 @@ export function ShopGrid({ products }: { products: Product[] }) {
     return <p className="text-mute">Couldn&apos;t load products right now. Please try again later.</p>;
   }
 
-  const tabs: Array<ClothingType | "All" | "3D Ready"> = [
-    ...(has3D ? (["3D Ready"] as const) : []),
-    "All",
-    ...types,
-  ];
+  const tabs: Array<ClothingType | "All"> = ["All", ...types];
 
   return (
     <>
@@ -48,7 +37,7 @@ export function ShopGrid({ products }: { products: Product[] }) {
                 (active === t ? "border-ink bg-ink text-bg" : "border-line text-mute hover:text-ink")
               }
             >
-              {t === "3D Ready" ? "3D Try-On Collection" : t}
+              {t}
             </button>
           ))}
         </div>
@@ -68,22 +57,10 @@ export function ShopGrid({ products }: { products: Product[] }) {
                     loading="lazy"
                     className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                   />
-                ) : p.glbUrl ? (
-                  <GlbThumbnail
-                    glbUrl={p.glbUrl}
-                    alt={p.title}
-                    fallbackColor={p.colorHex}
-                    label={p.type}
-                  />
                 ) : (
                   <div className="flex h-full w-full items-center justify-center text-xs text-mute">
                     {p.type}
                   </div>
-                )}
-                {is3D(p) && (
-                  <span className="absolute left-3 top-3 z-10 rounded-full bg-ink px-2.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-bg">
-                    {p.is3DReady ? "3D Try-On" : "3D replica"}
-                  </span>
                 )}
               </div>
               <div className="mt-3 flex items-start justify-between gap-3">

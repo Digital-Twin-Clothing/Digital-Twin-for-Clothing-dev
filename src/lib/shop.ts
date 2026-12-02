@@ -312,20 +312,18 @@ async function loadRemoteProducts(): Promise<Product[]> {
 
 const getRemoteProducts = unstable_cache(loadRemoteProducts, ["shop-products-v8", ...Object.keys(REPLICAS)], { revalidate: 3600 });
 
+/** The shop: real products from the stores. */
 export async function getProducts(): Promise<Product[]> {
+  return getRemoteProducts();
+}
+
+/** The 3D try-on catalog. Separate from the shop; only the try-on page uses it. */
+export async function getCatalogProducts(): Promise<Product[]> {
   const local3D = load3DCatalogProducts();
-  const threeD = local3D.length > 0 ? local3D : await fetchRemote3DCatalog();
-  const remote = await getRemoteProducts();
-  return [...threeD, ...remote];
+  return local3D.length > 0 ? local3D : fetchRemote3DCatalog();
 }
 
 export async function getProduct(id: string): Promise<Product | undefined> {
-  if (id.startsWith("3d-")) {
-    const localMatch = load3DCatalogProducts().find((p) => p.id === id);
-    if (localMatch) return localMatch;
-    const remoteMatch = (await fetchRemote3DCatalog()).find((p) => p.id === id);
-    if (remoteMatch) return remoteMatch;
-  }
   return (await getProducts()).find((p) => p.id === id);
 }
 

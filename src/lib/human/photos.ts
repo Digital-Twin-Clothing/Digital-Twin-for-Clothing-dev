@@ -7,7 +7,7 @@ import type { GarmentPhotos } from "./clothes";
 /** Longest side of a prepared photo, in pixels. */
 const MAX_SIZE = 768;
 /** Snapped coordinates land at least this many pixels inside the garment, away from its edge. */
-const EDGE_MARGIN = 3;
+const EDGE_MARGIN = 4;
 
 async function loadImage(url: string): Promise<HTMLImageElement> {
   const img = new Image();
@@ -27,7 +27,7 @@ export type Snap = (u: number, v: number) => [number, number];
  *   1. finds the background (the corners' colour),
  *   2. finds the garment's "core": garment pixels a few pixels away from its edge,
  *   3. for every other pixel, finds the nearest core pixel (one breadth-first pass),
- *   4. paints the background with that nearest garment colour, and
+ *   4. paints the background (and the garment's thin edge band) with that nearest garment colour, and
  *   5. returns a snap() that moves background coordinates onto that nearest core pixel.
  */
 export function fillBackground(data: Uint8ClampedArray, w: number, h: number): Snap {
@@ -68,6 +68,7 @@ export function fillBackground(data: Uint8ClampedArray, w: number, h: number): S
 
   // Nearest core pixel for every pixel.
   const nearest = new Int32Array(n).fill(-1);
+  const away = new Int32Array(n); // steps from the nearest core pixel
   queue = new Int32Array(n);
   head = tail = 0;
   for (let i = 0; i < n; i++) if (depth[i] > EDGE_MARGIN || (depth[i] === -1 && !isBg[i])) (nearest[i] = i), (queue[tail++] = i);
@@ -75,26 +76,74 @@ export function fillBackground(data: Uint8ClampedArray, w: number, h: number): S
   while (head < tail) {
     const i = queue[head++];
     neighbours(i, (j) => {
-      if (nearest[j] === -1) (nearest[j] = nearest[i]), (queue[tail++] = j);
+      if (nearest[j] === -1) (nearest[j] = nearest[i]), (away[j] = away[i] + 1), (queue[tail++] = j);
     });
   }
 
+  // Everything that is not core (the background, and the thin bright halo that anti-aliasing and
+  // JPEG compression leave around the garment) is painted with the nearest garment colour. Left alone,
+  // the halo would be stretched into white streaks wherever the 3D garment is wider than the photo.
   for (let i = 0; i < n; i++) {
-    if (!isBg[i]) continue;
+    if (nearest[i] === i) continue;
     const s = nearest[i] * 4;
     data[i * 4] = data[s];
     data[i * 4 + 1] = data[s + 1];
     data[i * 4 + 2] = data[s + 2];
   }
 
-  return (u, v) => {
-    const x = Math.min(w - 1, Math.max(0, Math.floor(u * w)));
-    const y = Math.min(h - 1, Math.max(0, Math.floor(v * h)));
-    const i = y * w + x;
-    if (!isBg[i] && depth[i] !== 0 && u >= 0 && u <= 1 && v >= 0 && v <= 1) return [u, v];
-    const j = nearest[i];
-    return [((j % w) + 0.5) / w, (Math.floor(j / w) + 0.5) / h];
+  // Smooth the painted area. Painted straight from the nearest garment pixel, every row would carry that
+  // row's stitching and fading outwards as horizontal streaks on the sides of the 3D garment.
+  const radius = Math.max(8, Math.round(w * 0.03));
+  const blurred = boxBlur(data, w, h, radius);
+  // Far from the garment the fill fades to the garment's average colour, so the parts of the 3D garment
+  // the photo does not show (the sides) read as plain cloth of the same colour, not as a stretched edge.
+  const mean = [0, 0, 0];
+  let cores = 0;
+  for (let i = 0; i < n; i++) {
+    if (nearest[i] !== i) continue;
+    for (let k = 0; k < 3; k++) mean[k] += data[i * 4 + k];
+    cores++;
+  }
+  for (let k = 0; k < 3; k++) mean[k] /= Math.max(1, cores);
+  const fade = Math.max(1, Math.round(w * 0.06));
+  for (let i = 0; i < n; i++) {
+    if (nearest[i] === i) continue;
+    const t = Math.min(1, away[i] / fade);
+    for (let k = 0; k < 3; k++) data[i * 4 + k] = blurred[i * 4 + k] * (1 - t) + mean[k] * t;
+  }
+
+  // The painted area is smooth, so coordinates outside the garment can simply read it (clamped to the photo).
+  return (u, v) => [Math.min(1, Math.max(0, u)), Math.min(1, Math.max(0, v))];
+}
+
+/** Box blur of the RGB channels (a copy; the alpha channel is left out). Two passes of a running sum. */
+function boxBlur(data: Uint8ClampedArray, w: number, h: number, r: number): Uint8ClampedArray {
+  const pass = (src: Float32Array, horizontal: boolean) => {
+    const out = new Float32Array(src.length);
+    const [len, lines, step, lineStep] = horizontal ? [w, h, 1, w] : [h, w, w, 1];
+    for (let l = 0; l < lines; l++) {
+      for (let k = 0; k < 3; k++) {
+        let sum = 0;
+        let count = 0;
+        const at = (i: number) => (l * lineStep + i * step) * 4 + k;
+        for (let i = 0; i <= Math.min(r, len - 1); i++) (sum += src[at(i)]), count++;
+        for (let i = 0; i < len; i++) {
+          out[at(i)] = sum / count;
+          const add = i + r + 1;
+          const drop = i - r;
+          if (add < len) (sum += src[at(add)]), count++;
+          if (drop >= 0) (sum -= src[at(drop)]), count--;
+        }
+      }
+    }
+    return out;
   };
+  const start = new Float32Array(data.length);
+  for (let i = 0; i < data.length; i++) start[i] = data[i];
+  const result = pass(pass(start, true), false);
+  const out = new Uint8ClampedArray(data.length);
+  for (let i = 0; i < data.length; i++) out[i] = result[i];
+  return out;
 }
 
 async function photoTexture(url: string, fill: boolean): Promise<{ texture: THREE.Texture; snap?: Snap }> {

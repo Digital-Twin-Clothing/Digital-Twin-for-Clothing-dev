@@ -4,35 +4,9 @@ import Link from "next/link";
 import { useState } from "react";
 import type { Dim, FitResult, Source } from "@/lib/fit";
 import { GARMENT_FIELDS, formatInches } from "@/components/shop/garment-format";
+import type { Product } from "@/lib/shop-utils";
 import { replicaFor } from "@/lib/replicas";
-import { inferProductColorHex, mapProductToTryOnGarment, type Product } from "@/lib/shop-utils";
-import { GlbViewport } from "@/components/tryon/GlbViewport";
-
-const TRYON_SIZES = new Set(["S", "M", "L", "XL"]);
-
-function normalizeTryOnSize(raw: string | null): string {
-  if (!raw) return "M";
-  const upper = raw.trim().toUpperCase();
-  if (TRYON_SIZES.has(upper)) return upper;
-  if (upper === "XS") return "S";
-  if (upper === "XXL" || upper === "2XL") return "XL";
-  return "M";
-}
-
-function catalogTryOnHref(product: Product, size: string | null): string {
-  const params = new URLSearchParams({
-    garment: mapProductToTryOnGarment(product),
-    size: normalizeTryOnSize(size),
-    product: product.title,
-  });
-  const color = inferProductColorHex(product.title);
-  if (color && !product.is3DReady) params.set("color", color);
-  return `/try-on?${params.toString()}`;
-}
-
-function replicaTryOnHref(product: Product, size: string | null): string {
-  return `/shop/${product.id}/try-on${size ? `?size=${encodeURIComponent(size)}` : ""}`;
-}
+import { AddToBag } from "@/components/shop/AddToBag";
 
 export type FitInfo =
   | { state: "signed-out" }
@@ -90,7 +64,10 @@ function FitBox({ fit, brand }: { fit: FitInfo; brand: string }) {
     } else if (r.kind === "too-small") {
       body = (
         <>
-          <p className="text-ink">The largest size in stock may be too small for you.</p>
+          <p className="text-ink">
+            <span className="font-semibold">Your size is not available.</span> Our largest is{" "}
+            <span className="font-semibold">{r.largest}</span>, and it will fit tight.
+          </p>
           <p className="mt-2 text-xs text-mute">{BASIS(r.source, brand)}</p>
         </>
       );
@@ -177,17 +154,8 @@ function MeasurementsTable({ product }: { product: Product }) {
 
 export function ProductDetail({ product, fit }: { product: Product; fit: FitInfo }) {
   const [imgIndex, setImgIndex] = useState(0);
-  const [size, setSize] = useState<string | null>(product.is3DReady ? "M" : null);
+  const [size, setSize] = useState<string | null>(null);
   const recommended = fit.state === "result" && fit.result.kind === "recommended" ? fit.result.size : null;
-  // Catalog garments from the try-on service open its /try-on page; store products open
-  // our replica try-on, which uses this garment's own measurements and photos.
-  const tryOnHref = product.is3DReady ? catalogTryOnHref(product, size) : replicaTryOnHref(product, size ?? recommended);
-  const tryOnLabel = product.is3DReady
-    ? `Try on My 3D Avatar${size ? ` (Size ${normalizeTryOnSize(size)})` : ""} →`
-    : replicaFor(product)
-      ? "Try on the 3D replica"
-      : "Try on in 3D";
-
   const rows = [
     ["Category", product.type],
     ["Materials", product.materials ?? "See the store listing for fabric details"],
@@ -200,17 +168,7 @@ export function ProductDetail({ product, fit }: { product: Product; fit: FitInfo
   return (
     <div className="grid gap-10 lg:grid-cols-2 lg:gap-16">
       <div className="flex flex-col-reverse gap-4 sm:flex-row">
-        {product.is3DReady && product.glbUrl ? (
-          <div className="flex-1">
-            <GlbViewport
-              avatarGlbUrl={null}
-              garmentGlbUrl={product.glbUrl}
-              autoFocusGarment
-              className="min-h-[480px] lg:min-h-[540px]"
-            />
-          </div>
-        ) : (
-          <>
+        {          <>
             {product.images.length > 1 && (
               <div className="flex gap-3 sm:flex-col">
                 {product.images.slice(0, 5).map((src, i) => (
@@ -238,17 +196,12 @@ export function ProductDetail({ product, fit }: { product: Product; fit: FitInfo
               />
             </div>
           </>
-        )}
+        }
       </div>
 
       <div>
         <div className="flex items-center gap-2">
           <p className="text-xs uppercase tracking-wide text-mute">{product.brand}</p>
-          {product.is3DReady && (
-            <span className="rounded-full bg-ink px-2.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-bg">
-              3D Try-On Ready
-            </span>
-          )}
         </div>
         <h1 className="mt-2 font-serif text-4xl text-ink">{product.title}</h1>
         <p className="mt-4 text-2xl text-ink">${product.price.toFixed(2)}</p>
@@ -286,18 +239,15 @@ export function ProductDetail({ product, fit }: { product: Product; fit: FitInfo
         </div>
 
         <div className="mt-8 flex flex-col gap-3">
-          <Link
-            href={tryOnHref}
-            className="w-full rounded-full bg-ink px-6 py-3.5 text-center text-sm font-medium text-bg transition-opacity hover:opacity-90"
-          >
-            {tryOnLabel}
-          </Link>
-          <button
-            disabled={!size}
-            className="w-full rounded-full border border-ink px-6 py-3 text-sm text-ink transition-opacity disabled:opacity-40"
-          >
-            {size ? "Add to bag" : "Select a size"}
-          </button>
+          {replicaFor(product) && (
+            <Link
+              href={`/shop/${product.id}/try-on${size ?? recommended ? `?size=${encodeURIComponent((size ?? recommended)!)}` : ""}`}
+              className="w-full rounded-full bg-ink px-6 py-3.5 text-center text-sm font-medium text-bg transition-opacity hover:opacity-90"
+            >
+              Try on your 3D body{size ?? recommended ? ` (size ${size ?? recommended})` : ""} →
+            </Link>
+          )}
+          <AddToBag product={{ id: product.id, title: product.title, brand: product.brand, price: product.price, image: product.image }} size={size} />
         </div>
 
         {isExternalUrl && (

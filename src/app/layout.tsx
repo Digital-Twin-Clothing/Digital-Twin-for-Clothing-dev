@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { SessionProvider } from "@/components/providers/SessionProvider";
+import { CartProvider } from "@/components/providers/CartProvider";
+import { AvatarBuildProvider } from "@/components/providers/AvatarBuildProvider";
+import { BuildStatus } from "@/components/tryon/BuildStatus";
+import { BagLink } from "@/components/shop/BagLink";
 
 export const metadata: Metadata = {
   title: "Digital Twins — Virtual fitting room",
@@ -22,7 +26,15 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
       </head>
       <body>
-        <SessionProvider>{children}</SessionProvider>
+        <SessionProvider>
+          <AvatarBuildProvider>
+            <CartProvider>
+              {children}
+              <BagLink />
+              <BuildStatus />
+            </CartProvider>
+          </AvatarBuildProvider>
+        </SessionProvider>
       </body>
     </html>
   );

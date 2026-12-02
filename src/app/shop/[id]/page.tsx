@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getProduct, getSuggested } from "@/lib/shop";
 import { getCurrentUser } from "@/lib/auth-helpers";
-import { getMeasurements } from "@/lib/body-profile";
+import { getBodyMeasurements } from "@/lib/body-profile";
 import { recommendSize, type FitResult } from "@/lib/fit";
 import { measurementsUsedFor } from "@/lib/measurements";
 import { GlbThumbnail } from "@/components/tryon/GlbThumbnail";
@@ -13,7 +13,7 @@ async function fitFor(product: Parameters<typeof recommendSize>[0]): Promise<Fit
   const user = await getCurrentUser();
   if (!user?.id) return { state: "signed-out" };
   try {
-    const m = await getMeasurements(user.id);
+    const m = await getBodyMeasurements(user.id);
     if (!m) return { state: "no-measurements" };
     const result: FitResult = recommendSize(product, m);
     return { state: "result", result, used: measurementsUsedFor(product.type, m) };

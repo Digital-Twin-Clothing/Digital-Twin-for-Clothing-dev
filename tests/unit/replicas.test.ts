@@ -139,24 +139,41 @@ describe("shoulder caps", () => {
 });
 
 describe("fillBackground", () => {
-  it("paints background next to the garment in the garment's colour and leaves the garment alone", () => {
+  const garmentAt = (x: number, y: number) => x >= 6 && x < 14 && y >= 6 && y < 14;
+  const photo = (extra?: (x: number, y: number) => number[] | null) => {
     const w = 20, h = 20;
     const data = new Uint8ClampedArray(w * h * 4);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const i = (y * w + x) * 4;
-      const garment = x >= 6 && x < 14 && y >= 6 && y < 14;
-      data.set(garment ? [20, 90, 60, 255] : [246, 246, 246, 255], i);
+      data.set(extra?.(x, y) ?? (garmentAt(x, y) ? [20, 90, 60, 255] : [246, 246, 246, 255]), (y * w + x) * 4);
     }
+    return { w, h, data };
+  };
+  const at = (d: Uint8ClampedArray, w: number, x: number, y: number) => Array.from(d.slice((y * w + x) * 4, (y * w + x) * 4 + 3));
+
+  it("paints the background in the garment's colour and leaves the garment alone", () => {
+    const { w, h, data } = photo();
+    fillBackground(data, w, h);
+    expect(at(data, w, 10, 10)).toEqual([20, 90, 60]); // garment kept
+    expect(at(data, w, 4, 10)).toEqual([20, 90, 60]); // background filled
+    expect(at(data, w, 0, 0)).toEqual([20, 90, 60]); // even the far corner
+  });
+
+  it("paints over the thin bright halo around the garment, which would otherwise streak", () => {
+    // A one-pixel ring brighter than the background, as anti-aliasing and JPEG compression leave.
+    const { w, h, data } = photo((x, y) => {
+      const ring = x >= 5 && x < 15 && y >= 5 && y < 15 && !garmentAt(x, y);
+      return ring ? [255, 255, 255, 255] : null;
+    });
+    fillBackground(data, w, h);
+    expect(at(data, w, 5, 10)).toEqual([20, 90, 60]);
+    expect(at(data, w, 10, 5)).toEqual([20, 90, 60]);
+  });
+
+  it("returns photo coordinates clamped to the photo, so points outside the garment read the filled area", () => {
+    const { w, h, data } = photo();
     const snap = fillBackground(data, w, h);
-    expect(Array.from(data.slice((10 * w + 10) * 4, (10 * w + 10) * 4 + 3))).toEqual([20, 90, 60]); // garment kept
-    // snap leaves garment points alone and moves background points onto the garment
     expect(snap(0.5, 0.5)).toEqual([0.5, 0.5]);
-    const [u, v] = snap(0.05, 0.05);
-    expect(u).toBeGreaterThanOrEqual(6 / w);
-    expect(u).toBeLessThan(14 / w);
-    expect(v).toBeGreaterThanOrEqual(6 / h);
-    expect(v).toBeLessThan(14 / h);
-    expect(Array.from(data.slice((10 * w + 4) * 4, (10 * w + 4) * 4 + 3))).toEqual([20, 90, 60]); // background filled
-    expect(Array.from(data.slice(0, 3))).toEqual([20, 90, 60]); // even the far corner
+    expect(snap(0.05, 0.05)).toEqual([0.05, 0.05]);
+    expect(snap(1.4, -0.2)).toEqual([1, 0]);
   });
 });
