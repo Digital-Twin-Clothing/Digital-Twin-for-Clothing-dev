@@ -1,0 +1,3 @@
+# Test-only packages (install on top of requirements-ml1.txt)
+pytest==8.3.5
+httpx==0.28.1
