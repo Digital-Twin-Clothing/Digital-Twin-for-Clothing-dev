@@ -41,8 +41,10 @@ These checks do **not** prove real inference, model accuracy, container compatib
    - Build the Linux/AMD64 image, run a consented test job on the target NVIDIA GPU, and record the result from `validate_twin.py`, runtime, peak GPU memory, and the worker API contract test. None of these real-model/GPU checks has been completed.
 
 2. **Cost and deployment approval**
-   - PR #31 provisions billable GPU infrastructure. Review current cost estimates, GPU quota/availability, the Terraform plan, network restrictions, and secret access before merging or applying it.
-   - No cloud resources have been provisioned. Do not apply Terraform until the cost and deployment owner explicitly approves it.
+   - PR #31's current configuration keeps a `g2-standard-4` (L4) running and creates two 100-GiB balanced persistent disks. Google's published on-demand price list shows about $0.7068/hour for this VM type and $0.000136986 per GiB-hour for balanced disks. At 730 hours/month, that is approximately **$516/month for compute plus $20/month for disks ($536/month total)**, before networking and other charges. Exact regional prices and discounts can vary. Sources: [G2 pricing](https://cloud.google.com/products/compute/pricing/accelerator-optimized) and [disk pricing](https://cloud.google.com/compute/disks-image-pricing#persistent-disk-and-hyperdisk-pricing).
+   - A three-hour run would be about $2.20 for those resources only if the VM and both disks are destroyed promptly; disks continue to incur charges while the VM is stopped. Cloud Billing budgets send alerts and are not hard spending caps ([budget documentation](https://cloud.google.com/billing/docs/how-to/budgets)).
+   - **Do not merge or apply PR #31 as currently configured under the $20 cap.** A time-bounded test deployment with explicit teardown and a refreshed regional cost estimate is required first. No cloud resources have been provisioned.
+   - This session has no `terraform`, `gcloud`, or `docker` executable, so I cannot apply, inspect cloud quotas, or run the GPU deployment here. The shared `ml1_release` Drive listing did not show licensed model-weight files; I did not download or transfer any.
 
 3. **End-to-end integration**
    - After the app, model, and infrastructure changes are reviewed and merged in dependency order, deploy the worker privately and test from the website: upload four consented photos, observe processing and failure states, then confirm the completed model is private and renders in the viewer.
