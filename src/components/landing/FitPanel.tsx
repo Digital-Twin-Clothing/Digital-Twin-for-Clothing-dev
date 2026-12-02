@@ -29,7 +29,7 @@ export function FitPanel() {
       </Reveal>
 
       <Reveal delay={0.15}>
-        <p className="eyebrow">Fit preview · Smart Poplin Button-Down</p>
+        <p className="eyebrow">Fit preview · Smart Shirt</p>
         <h2 className="mb-[18px] mt-3.5 font-serif text-[clamp(40px,5vw,72px)] font-normal leading-none tracking-[-0.01em]">
           Know your size
           <br />
@@ -101,7 +101,7 @@ export function FitPanel() {
             </span>
           </div>
           <div className="flex flex-wrap gap-2.5">
-            <Button href={`/try-on?garment=smart-button-shirt&size=${size}`} variant="primary" size="sm" arrow>
+            <Button href={`/try-on?item=softwear-smartshirttop&size=${size}`} variant="primary" size="sm" arrow>
               Try fit in 3D
             </Button>
             <Button href="/shop" size="sm">

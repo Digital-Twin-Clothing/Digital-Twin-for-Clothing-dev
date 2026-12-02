@@ -13,7 +13,7 @@ const STEPS = [
   {
     tag: "02 — DETECT",
     title: "Pose & silhouette",
-    body: "Pose landmarks and a clean body mask are extracted from every angle, so the background never affects your shape.",
+    body: "We find the person in each of the four photos and crop to them, so the background never affects your shape.",
   },
   {
     tag: "03 — RECONSTRUCT",
@@ -23,7 +23,7 @@ const STEPS = [
   {
     tag: "04 — TRY ON",
     title: "Dress it, turn it",
-    body: "Garments rigged to the same skeleton drape onto your twin. Spin it 360° and switch sizes or styles in the 3D studio.",
+    body: "Garments rigged to the same skeleton are fitted onto your twin. Spin it 360° and switch sizes or styles on the try-on page.",
   },
 ];
 
@@ -90,7 +90,7 @@ function DetectScene() {
           ))}
         </g>
       </svg>
-      <Chip>33 landmarks · body mask</Chip>
+      <Chip>Person found · 4 views</Chip>
     </>
   );
 }
@@ -117,7 +117,7 @@ function TryOnScene() {
         <use href="#body" />
         <use href="#shirtPath" fill="#141414" />
       </svg>
-      <Chip>Smart Poplin Button-Down · Size M · Good fit</Chip>
+      <Chip>Smart Shirt · Size M · Good fit</Chip>
     </>
   );
 }

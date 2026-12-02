@@ -1,34 +1,15 @@
 import Link from "next/link";
-import { GlbThumbnail } from "@/components/tryon/GlbThumbnail";
 import { Button } from "@/components/ui/Button";
 import { Reveal } from "@/components/ui/Reveal";
-import { load3DCatalogProducts, type Product } from "@/lib/shop";
+import { SOFTWEAR } from "@/lib/softwear";
 
-const FEATURED_GARMENT_IDS = [
-  "classic-leather-jacket",
-  "smart-button-shirt",
-  "classic-pique-polo",
-  "relaxed-denim-jeans",
-];
+// Four pieces from the try-on collection (see lib/softwear.ts). Their pictures are product shots in
+// /public/home, all framed the same way with the arms lowered.
+const FEATURED = ["soccertee", "woolvesttop", "regenttrenchcoat", "atldress"];
 
-function selectFeaturedGarments(all: Product[]): Product[] {
-  const byGarmentId = new Map(all.map((p) => [p.garmentId, p]));
-  const picked = FEATURED_GARMENT_IDS.map((id) => byGarmentId.get(id)).filter((p): p is Product => Boolean(p));
-  if (picked.length >= 4) return picked.slice(0, 4);
-  const seen = new Set(picked.map((p) => p.id));
-  for (const p of all) {
-    if (!seen.has(p.id)) {
-      picked.push(p);
-      seen.add(p.id);
-    }
-    if (picked.length >= 4) break;
-  }
-  return picked;
-}
-
-/** Featured 3D garments rendered from the live try-on catalog. */
+/** Featured pieces from the 3D try-on collection. Each opens the try-on page with that piece on. */
 export function Garments() {
-  const featured = selectFeaturedGarments(load3DCatalogProducts());
+  const featured = FEATURED.flatMap((id) => SOFTWEAR.filter((g) => g.id === id));
 
   return (
     <section id="garments" className="border-t border-line px-[var(--pad)] py-[120px]">
@@ -42,50 +23,36 @@ export function Garments() {
         <div className="flex flex-wrap gap-3">
           <Button href="/shop">Browse shop</Button>
           <Button href="/try-on" variant="primary" arrow>
-            Open 3D studio
+            Try on in 3D
           </Button>
         </div>
       </div>
 
       <div className="grid grid-cols-2 gap-[18px] md:grid-cols-4">
         {featured.map((g, i) => {
-          const sizesLabel =
-            g.sizes.length >= 2 ? `${g.sizes[0]}–${g.sizes[g.sizes.length - 1]}` : (g.sizes[0] ?? "S–XL");
-          const tryOnHref = `/try-on?garment=${encodeURIComponent(g.garmentId ?? "smart-button-shirt")}`;
+          const href = `/try-on?item=softwear-${g.id}`;
           return (
-            <Reveal
-              key={g.id}
-              delay={i * 0.08}
-              className="garment-card group flex flex-col rounded-[20px] border border-line bg-card p-[18px]"
-            >
-              <Link
-                href={`/shop/${g.id}`}
-                className="relative mb-4 block aspect-[3/4] overflow-hidden rounded-[14px] border border-line bg-bg"
-              >
-                {g.glbUrl ? (
-                  <GlbThumbnail
-                    glbUrl={g.glbUrl}
-                    alt={g.title}
-                    fallbackColor={g.colorHex}
-                    label={g.type}
-                  />
-                ) : (
-                  <div className="flex h-full w-full items-center justify-center text-xs text-mute">
-                    {g.type}
-                  </div>
-                )}
-              </Link>
-              <p className="text-[11px] uppercase tracking-[0.08em] text-mute">{g.brand}</p>
-              <Link href={`/shop/${g.id}`} className="mt-0.5 text-base font-medium text-ink hover:underline">
-                {g.title}
-              </Link>
-              <div className="mt-auto flex items-center justify-between pt-2 text-[13px] text-mute">
-                <span>
-                  ${g.price.toFixed(0)} · {sizesLabel}
+            <Reveal key={g.id} delay={i * 0.08} className="group overflow-hidden rounded-[20px] border border-line bg-card">
+              <Link href={href} className="relative block aspect-[3/4] overflow-hidden">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={`/home/${g.id}.jpg`}
+                  alt={g.title}
+                  loading="lazy"
+                  className="h-full w-full object-cover transition-transform duration-700 ease-smooth group-hover:scale-[1.03]"
+                />
+                <span className="absolute inset-x-4 bottom-4 flex translate-y-2 items-center justify-center rounded-full bg-ink px-4 py-2.5 text-[13px] font-medium text-bg opacity-0 transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100">
+                  Try on <span className="arrow ml-1.5">→</span>
                 </span>
-                <Link href={tryOnHref} className="font-medium text-ink hover:underline">
-                  Try on <span className="arrow">→</span>
-                </Link>
+              </Link>
+              <div className="flex items-start justify-between gap-3 border-t border-line px-5 py-4">
+                <div className="min-w-0">
+                  <Link href={href} className="block truncate text-base font-medium text-ink hover:underline">
+                    {g.title}
+                  </Link>
+                  <p className="mt-0.5 text-[12px] uppercase tracking-[0.08em] text-mute">{g.type}</p>
+                </div>
+                <span className="shrink-0 pt-0.5 text-[13px] text-mute">XS–3XL</span>
               </div>
             </Reveal>
           );

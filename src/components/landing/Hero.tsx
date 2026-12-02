@@ -11,8 +11,7 @@ const HEADLINE = ["Four photos.", "One twin.", "Every fit."];
 
 const STATS = [
   { value: 4, prefix: "", suffix: "", label: "photos" },
-  { value: 90, prefix: "~", suffix: "s", label: "to reconstruct" },
-  { value: 10475, prefix: "", suffix: "", label: "mesh vertices" },
+  { value: 5, prefix: "~", suffix: " min", label: "to build your 3D body" },
 ];
 
 const MEASUREMENTS = [
@@ -86,7 +85,7 @@ export function Hero() {
             Create my avatar
           </Button>
           <Button href="/try-on" arrow>
-            Open 3D studio
+            Try on in 3D
           </Button>
           <Button href="#how">How it works</Button>
         </div>

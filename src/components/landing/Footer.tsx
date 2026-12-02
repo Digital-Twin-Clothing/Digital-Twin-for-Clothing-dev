@@ -9,7 +9,7 @@ export function Footer() {
           Shop catalog
         </Link>
         <Link href="/try-on" className="transition-colors hover:text-ink">
-          3D studio
+          Try on in 3D
         </Link>
         <Link href="/create-avatar" className="transition-colors hover:text-ink">
           Create avatar
