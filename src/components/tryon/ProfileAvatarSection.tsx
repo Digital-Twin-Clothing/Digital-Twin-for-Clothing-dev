@@ -1,54 +1,107 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { GlbViewport } from "./GlbViewport";
-import type { AvatarMeasurements } from "@/types/tryon";
+import { ModelViewer } from "@/components/profile/ModelViewer";
+import { PILL, Row, SectionHead } from "@/components/profile/profile-ui";
+import type { AvatarBuild } from "./avatar-build";
+import { BuildElapsed } from "./BuildElapsed";
+import { useAvatarBuild } from "@/components/providers/AvatarBuildProvider";
+import type { AvatarMeasurements, AvatarProfile } from "@/types/tryon";
 
 interface ProfileAvatarSectionProps {
   avatarId: string;
   initialReady: boolean;
   hasPhotos: boolean;
-  /** Shown until the person's own 3D model is ready (for example a stand-in body). */
-  placeholder?: React.ReactNode;
   initialMeasurements?: AvatarMeasurements | null;
+  /** Extra measurements from the photo-built body (cm), keyed like "waist_cm". */
+  initialEstimated?: Record<string, number> | null;
   initialMode?: string | null;
+  /** A build from the photos is already running: show progress and follow it. */
+  initialBuilding?: boolean;
+  /** When that running build began (ms since 1970). */
+  initialStartedAt?: number | null;
+  /** The last build failed for this reason (for example "no person found in the left photo"). */
+  initialError?: string | null;
+  /** Shown above the measurements, in the column beside the body (for example the account details). */
+  account?: React.ReactNode;
 }
 
 export function ProfileAvatarSection({
   avatarId,
   initialReady,
   hasPhotos,
-  placeholder,
   initialMeasurements = null,
+  initialEstimated = null,
   initialMode = null,
+  initialBuilding = false,
+  initialStartedAt = null,
+  initialError = null,
+  account,
 }: ProfileAvatarSectionProps) {
   const [ready, setReady] = useState(initialReady);
   const [measurements, setMeasurements] = useState<AvatarMeasurements | null>(initialMeasurements);
+  const [estimated, setEstimated] = useState<Record<string, number>>(initialEstimated ?? {});
   const [mode, setMode] = useState<string | null>(initialMode);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [building, setBuilding] = useState(initialBuilding);
+  const [error, setError] = useState<string | null>(initialError ? `We couldn't build your 3D model: ${initialError}` : null);
   const [version, setVersion] = useState(0);
 
   const glbUrl = ready ? `/api/tryon/static/fitted_outputs/user_avatars/${avatarId}.glb?v=${version}` : null;
 
-  const handleReconstruct = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      const res = await fetch("/api/avatar-reconstruct", { method: "POST" });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Could not build 3D twin");
-      setReady(true);
-      setMeasurements(data.measurementsCm ?? null);
-      setMode(data.reconstructionMode ?? null);
-      setVersion((v) => v + 1);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not build 3D twin");
-    } finally {
-      setBusy(false);
-    }
+  const showBuilt = (data: AvatarBuild | null) => {
+    if (!data) return;
+    setReady(true);
+    setMeasurements(data.measurementsCm ?? null);
+    setMode(data.reconstructionMode ?? null);
+    setVersion((v) => v + 1);
+    // The build just finished: also fetch its extra measurements (waist, hips, neck, thigh...).
+    fetch(`/api/tryon/avatars/${encodeURIComponent(avatarId)}`, { cache: "no-store" })
+      .then((r) => (r.ok ? (r.json() as Promise<AvatarProfile>) : null))
+      .then((profile) => setEstimated(profile?.estimated_cm ?? {}))
+      .catch(() => undefined);
   };
+
+  // The site-wide build follower does the checking (and the notifying); this page just shows its state.
+  const build = useAvatarBuild();
+
+  const handleReconstruct = () => {
+    setBuilding(true);
+    setError(null);
+    void build.retry();
+  };
+
+  // A build that was already running when the page opened: follow it.
+  useEffect(() => {
+    if (initialBuilding) build.begin(initialStartedAt);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const previousStatus = useRef(build.status);
+  useEffect(() => {
+    const was = previousStatus.current;
+    previousStatus.current = build.status;
+    if (build.status === "building") {
+      setBuilding(true);
+      setError(null);
+    } else if (build.status === "error") {
+      setBuilding(false);
+      setError(`We couldn't build your 3D model: ${build.error}`);
+    } else if (build.status === "idle" && was === "building") {
+      setBuilding(false); // the build is no longer running and there was nothing to announce
+    }
+  }, [build.status, build.error]);
+
+  // A build finished: show the new body and its measurements.
+  const seenVersion = useRef(build.version);
+  useEffect(() => {
+    if (build.version === seenVersion.current) return;
+    seenVersion.current = build.version;
+    setBuilding(false);
+    showBuilt(build.lastBuild);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [build.version]);
 
   const handleUploadObj = async (file: File | undefined) => {
     if (!file) return;
@@ -75,115 +128,154 @@ export function ProfileAvatarSection({
     }
   };
 
-  return (
-    <div className="mb-12 rounded-2xl border border-line bg-card p-6 md:p-8">
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h2 className="font-serif text-2xl text-ink">Your 3D Digital Twin</h2>
-          <p className="mt-1 text-sm text-mute">
-            {ready
-              ? mode === "camerahmr_smplx"
-                ? "Your 3D body, built from your 4 photos and your height."
-                : mode === "custom_obj_upload"
-                  ? "Your 3D body, from the .obj file you uploaded."
-                  : "A stand-in body scaled to your height. It isn't built from your photos yet (the photo-to-3D service isn't set up here)."
-              : hasPhotos
-                ? "Your 4 photos are uploaded — generate your 3D avatar below."
-                : "Upload 4 photos or load an .obj body mesh to preview your 3D twin."}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2.5">
-          {hasPhotos && (
-            <button
-              type="button"
-              onClick={handleReconstruct}
-              disabled={busy}
-              className="rounded-full border border-line bg-bg px-4 py-2 text-xs font-medium text-ink transition-colors hover:border-ink disabled:opacity-50"
-            >
-              {busy ? "Building 3D Twin..." : ready ? "Rebuild 3D Twin" : "Generate 3D Twin"}
-            </button>
-          )}
-          <label className="cursor-pointer rounded-full border border-line bg-bg px-4 py-2 text-xs font-medium text-ink transition-colors hover:border-ink">
-            <input
-              type="file"
-              accept=".obj"
-              className="hidden"
-              onChange={(e) => handleUploadObj(e.target.files?.[0])}
-            />
-            Upload .OBJ
-          </label>
-          <Link
-            href="/try-on"
-            className="rounded-full bg-ink px-5 py-2 text-xs font-medium text-bg transition-opacity hover:opacity-90"
-          >
-            Try On Clothes in 3D →
-          </Link>
-        </div>
-      </div>
+  const subtitle = building
+    ? ready
+      ? "Rebuilding from your new photos. Your previous body is replaced when it's done."
+      : "Building your 3D body from your photos."
+    : ready
+      ? mode === "camerahmr_smplx"
+        ? "Built from your 4 photos and your height."
+        : mode === "custom_obj_upload"
+          ? "From the .obj file you uploaded."
+          : "A stand-in body scaled to your height, not built from your photos."
+      : hasPhotos
+        ? "Your photos are uploaded. Build your 3D body from them."
+        : "Upload 4 photos to get a 3D body made from you.";
 
+  const rows = new Map(measurements ? measurementRows(measurements, estimated) : []);
+  const groups: [string, string[]][] = [
+    ["Torso", ["Chest", "Waist", "Hips"]],
+    ["Upper body", ["Neck", "Shoulders", "Arm length"]],
+    ["Legs", ["Inseam", "Thigh", "Calf"]],
+  ];
+
+  return (
+    <section>
       {error && (
-        <div className="mb-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+        <div className="mb-6 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="alert">
           {error}
         </div>
       )}
 
-      {ready && glbUrl ? (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <div className="lg:col-span-7">
-            <GlbViewport avatarGlbUrl={glbUrl} className="min-h-[420px]" />
-          </div>
-          <div className="flex flex-col justify-between gap-4 lg:col-span-5">
-            <div>
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-mute">
-                Extracted Body Measurements
-              </h3>
-              {measurements ? (
-                <div className="mt-3 grid grid-cols-2 gap-3">
-                  {[
-                    ["Height", `${measurements.height} cm`],
-                    ["Chest", `${measurements.chest} cm`],
-                    ["Waist", `${measurements.waist} cm`],
-                    ["Hips", `${measurements.hips} cm`],
-                    ["Shoulders", `${measurements.shoulder_width} cm`],
-                    ["Inseam", `${measurements.inseam} cm`],
-                  ].map(([label, val]) => (
-                    <div key={label} className="rounded-xl border border-line bg-bg p-3">
-                      <div className="text-xs text-mute">{label}</div>
-                      <div className="mt-0.5 text-lg font-medium text-ink">{val}</div>
-                    </div>
-                  ))}
+      <div className="grid gap-x-16 gap-y-12 lg:grid-cols-12 lg:items-start">
+        {/* Left: the body, standing free on the page */}
+        <div className="lg:sticky lg:top-24 lg:col-span-7">
+          <div className="relative aspect-square w-full">
+            {building ? (
+              <div className="absolute inset-0 mx-auto flex max-w-xs flex-col items-center justify-center text-center" role="status" aria-live="polite">
+                <div className="h-12 w-12 animate-spin rounded-full border-2 border-line border-t-ink" />
+                <h3 className="mt-6 font-serif text-2xl text-ink">Building your 3D body…</h3>
+                <p className="mt-2 text-sm text-mute">
+                  Running for <BuildElapsed since={build.startedAt ?? initialStartedAt} />
+                </p>
+                <p className="mt-3 text-sm leading-relaxed text-mute">
+                  We&apos;re turning your four photos into a 3D model. This usually takes about five minutes. You can
+                  leave this page and look around: we&apos;ll tell you when it&apos;s ready.
+                </p>
+                <div className="mt-6 h-1 w-40 overflow-hidden rounded-full bg-line">
+                  <div className="h-full w-1/3 animate-pulse rounded-full bg-ink" />
                 </div>
-              ) : (
-                <p className="mt-2 text-sm text-mute">Measurements ready in the 3D try-on studio.</p>
-              )}
-            </div>
+              </div>
+            ) : ready && glbUrl ? (
+              <div className="absolute inset-0">
+                <ModelViewer
+                  src={glbUrl}
+                  alt="Your 3D body, built from your photos"
+                  bodyHeightM={measurements?.height ? measurements.height / 100 : 1.7}
+                />
+              </div>
+            ) : (
+              <div className="absolute inset-0 mx-auto flex max-w-xs flex-col items-center justify-center text-center">
+                <p className="text-sm leading-relaxed text-mute">
+                  {hasPhotos
+                    ? "Your 3D body will show here once it's built from your photos."
+                    : "You haven't made a 3D body yet."}
+                </p>
+                {!hasPhotos && (
+                  <Link href="/create-avatar" className="mt-5 rounded-full bg-ink px-5 py-2.5 text-sm text-bg">
+                    Upload 4 photos →
+                  </Link>
+                )}
+              </div>
+            )}
+          </div>
+          <p className="mt-3 text-center text-xs text-mute">{ready && !building ? "Drag to rotate" : "\u00a0"}</p>
+        </div>
+
+        {/* Right: account, measurements, and what to do next */}
+        <div className="lg:col-span-5">
+          {account}
+
+          <div className={account ? "mt-12" : undefined}>
+            <SectionHead
+              title="Measurements"
+              note={subtitle}
+              action={
+                hasPhotos && !building ? (
+                  <button type="button" onClick={handleReconstruct} disabled={busy} className={PILL}>
+                    {ready ? "Rebuild" : "Build"}
+                  </button>
+                ) : undefined
+              }
+            />
+            {building || !measurements ? (
+              <div className="space-y-3 pt-2" aria-hidden="true">
+                {[0, 1, 2, 3, 4, 5].map((i) => (
+                  <div key={i} className={"h-4 animate-pulse rounded bg-line/70" + (i % 2 ? " w-4/5" : " w-full")} />
+                ))}
+              </div>
+            ) : (
+              groups.map(([title, labels]) => {
+                const present = labels.filter((l) => rows.has(l));
+                if (!present.length) return null;
+                return (
+                  <div key={title} className="mt-6 first:mt-0">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-mute/80">{title}</p>
+                    <dl>
+                      {present.map((l) => (
+                        <Row key={l} label={l} value={rows.get(l)} />
+                      ))}
+                    </dl>
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          <div className="mt-10">
             <Link
               href="/try-on"
-              className="btn btn-primary flex w-full items-center justify-center"
+              className="flex w-full items-center justify-center rounded-full bg-ink px-6 py-3 text-sm font-medium text-bg transition-opacity hover:opacity-90"
             >
-              <span>Open 3D Virtual Fitting Room →</span>
+              Try on clothes in 3D →
             </Link>
+            {ready && mode === "camerahmr_smplx" && (
+              <p className="mt-3 text-center text-xs text-mute">
+                Estimated from your photos, not tape-measured. Sizes can differ by a few centimetres.
+              </p>
+            )}
           </div>
         </div>
-      ) : placeholder ? (
-        <div className="overflow-hidden rounded-xl border border-line bg-bg">{placeholder}</div>
-      ) : (
-        <div className="flex min-h-[220px] flex-col items-center justify-center rounded-xl border border-dashed border-line bg-bg p-8 text-center">
-          <p className="text-sm text-mute">
-            {hasPhotos
-              ? "Click \"Generate 3D Twin\" above once the Python 3D service is running."
-              : "No 3D avatar mesh generated yet."}
-          </p>
-          {!hasPhotos && (
-            <Link
-              href="/create-avatar"
-              className="mt-4 rounded-full bg-ink px-5 py-2.5 text-sm text-bg"
-            >
-              Upload 4 Photos →
-            </Link>
-          )}
-        </div>
-      )}
-    </div>
+      </div>
+    </section>
   );
+}
+
+/** The measurement tiles: the body's own measurements where it has them, else the 3D service's. */
+function measurementRows(m: AvatarMeasurements, est: Record<string, number>): [string, string][] {
+  const rows: [string, number | undefined][] = [
+    ["Height", m.height],
+    ["Chest", est.chest_cm ?? m.chest],
+    ["Waist", est.waist_cm ?? m.waist],
+    ["Hips", est.hips_cm ?? m.hips],
+    ["Neck", est.neck_cm],
+    ["Shoulders", m.shoulder_width],
+    ["Arm length", est.arm_length_cm],
+    ["Inseam", est.inseam_cm ?? m.inseam],
+    ["Thigh", est.thigh_cm],
+    ["Calf", est.calf_cm],
+  ];
+  return rows
+    .filter((row): row is [string, number] => typeof row[1] === "number")
+    .map(([label, value]) => [label, `${Math.round(value * 10) / 10} cm`]);
 }

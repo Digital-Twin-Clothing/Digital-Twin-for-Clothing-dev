@@ -50,6 +50,10 @@ export interface AvatarProfile {
   rig_version: string;
   reconstruction_mode?: string;
   measurements_cm: AvatarMeasurements;
+  /** Extra body measurements taken from the photo-built 3D body (cm): waist, hips, chest, neck, thigh, calf... */
+  estimated_cm?: Record<string, number>;
+  /** The 22 body joints (metres, in the avatar file's coordinates), stored so the website can dress the body. */
+  skeleton?: { joint_names: string[]; positions_m: number[][] };
   files: {
     obj: string;
     glb: string;

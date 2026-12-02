@@ -139,7 +139,7 @@ describe("CreateAvatarPage", () => {
 
     fireEvent.click(createButton());
     expect(await screen.findByText(/Uploading \d of 4…/)).toBeTruthy();
-    expect(await screen.findByText("Photos uploaded successfully!", {}, { timeout: 4000 })).toBeTruthy();
+    expect(await screen.findByText("Building your 3D body", {}, { timeout: 4000 })).toBeTruthy();
     expect(alertSpy).not.toHaveBeenCalled();
 
     // one request per photo, all sharing one batch id
@@ -157,7 +157,7 @@ describe("CreateAvatarPage", () => {
     fireEvent.change(screen.getByLabelText("Height, feet"), { target: { value: "5" } });
     fireEvent.change(screen.getByLabelText("Height, inches"), { target: { value: "9" } });
     fireEvent.click(createButton());
-    await screen.findByText("Photos uploaded successfully!", {}, { timeout: 4000 });
+    await screen.findByText("Building your 3D body", {}, { timeout: 4000 });
     expect((fetchSpy.mock.calls[0][1].body as FormData).get("heightCm")).toBe("175.3");
   });
 
@@ -181,7 +181,7 @@ describe("CreateAvatarPage", () => {
     fireEvent.click(createButton());
     expect((await screen.findByRole("alert")).textContent).toBe("front: image must be under 10MB");
     expect(alertSpy).not.toHaveBeenCalled();
-    expect(screen.queryByText("Photos uploaded successfully!")).toBeNull();
+    expect(screen.queryByText("Building your 3D body")).toBeNull();
     expect(fetchSpy).toHaveBeenCalledTimes(1); // stops at the first failure
   });
 });

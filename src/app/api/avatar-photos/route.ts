@@ -76,7 +76,8 @@ export async function POST(request: Request) {
       throw e;
     }
 
-    const avatar = complete ? await reconstructUserAvatar(userId) : null;
+    // New photos: start building the 3D body from them (even if an earlier build failed).
+    const avatar = complete ? await reconstructUserAvatar(userId, { retry: true }) : null;
     return NextResponse.json({ message: "Photo uploaded", avatar });
   } catch (error) {
     console.error("Avatar upload error:", error);
