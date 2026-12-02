@@ -33,7 +33,7 @@ export type FitProduct = {
 
 export type FitResult =
   | { kind: "recommended"; size: string; source: Source; notes: string[] }
-  | { kind: "too-small"; source: Source } // the largest size in stock is too small
+  | { kind: "too-small"; source: Source; largest: string } // the largest size in stock is too small
   | { kind: "need"; missing: Dim[] } // the user has not entered these measurements
   | { kind: "unsupported" }; // no chart for this item (one size, unknown gender, unusual labels)
 
@@ -157,7 +157,7 @@ export function recommendSize(product: FitProduct, m: Measurements): FitResult {
   const sorted = [...candidates].sort((a, b) => dims.reduce((t, d) => t + a.spec[d]! - b.spec[d]!, 0));
 
   const index = sorted.findIndex((c) => dims.every((d) => inches[d]! <= c.spec[d]! + TOLERANCE_IN));
-  if (index === -1) return { kind: "too-small", source };
+  if (index === -1) return { kind: "too-small", source, largest: sorted[sorted.length - 1].size };
 
   const chosen = sorted[index];
   const smaller = sorted[index - 1];
@@ -279,7 +279,7 @@ function recommendByGarment(product: FitProduct, m: Measurements): FitResult | n
   }));
   const comfortable = rated.find((c) => c.verdicts.every((v) => v.verdict === "good" || v.verdict === "roomy"));
   const chosen = comfortable ?? rated.find((c) => c.verdicts.every((v) => v.verdict !== "tight"));
-  if (!chosen) return { kind: "too-small", source: "garment" };
+  if (!chosen) return { kind: "too-small", source: "garment", largest: rated[rated.length - 1].size };
 
   const notes = chosen.verdicts.flatMap(({ dim, verdict }) =>
     verdict === "snug"

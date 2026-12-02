@@ -90,7 +90,8 @@ describe("recommendSize", () => {
 
   it("says when even the largest size in stock is too small", () => {
     const r = recommendSize(womensLeggings, inches(undefined, 40, 50));
-    expect(r).toEqual({ kind: "too-small", source: "standard" });
+    expect(r).toMatchObject({ kind: "too-small", source: "standard" });
+    expect((r as { largest: string }).largest).toBe("XL"); // the biggest size in stock is offered as the closest
   });
 
   it("asks for the measurements it needs", () => {
@@ -116,5 +117,29 @@ describe("recommendSize", () => {
   it("only recommends sizes that are in stock", () => {
     const r = recommendSize({ type: "Leggings", gender: "women", sizes: ["XS", "L"] }, inches(undefined, 28, 38));
     expect(r).toMatchObject({ kind: "recommended", size: "L" });
+  });
+});
+
+describe("the 3D collection's sizes (XS to 3XL, from the standard chart)", () => {
+  const sizes = ["XS", "S", "M", "L", "XL", "XXL", "3XL"];
+  const dress = { type: "Dresses" as const, gender: "women" as const, sizes };
+  const jacket = { type: "Outerwear" as const, gender: "men" as const, sizes };
+  const body = (chest: number, waist: number, hip: number) => ({ chestCm: chest * 2.54, waistCm: waist * 2.54, hipCm: hip * 2.54 });
+
+  it("gives a small body a small size and a larger body a larger one", () => {
+    const slim = recommendSize(jacket, body(34, 28, 36));
+    const big = recommendSize(jacket, body(46, 40, 46));
+    expect(slim).toMatchObject({ kind: "recommended" });
+    expect(big).toMatchObject({ kind: "recommended" });
+    expect(sizes.indexOf((slim as { size: string }).size)).toBeLessThan(sizes.indexOf((big as { size: string }).size));
+  });
+
+  it("finds a size for a plus-size body, up to 3XL", () => {
+    expect(recommendSize(dress, body(46, 39, 49))).toMatchObject({ kind: "recommended", size: "3XL" });
+    expect(recommendSize(jacket, body(48, 42, 48))).toMatchObject({ kind: "recommended" });
+  });
+
+  it("says the largest, 3XL, is the closest when the body is bigger than every size", () => {
+    expect(recommendSize(dress, body(62, 61, 64))).toMatchObject({ kind: "too-small", largest: "3XL" });
   });
 });

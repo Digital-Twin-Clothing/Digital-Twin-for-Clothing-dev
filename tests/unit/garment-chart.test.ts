@@ -76,7 +76,7 @@ describe("sizing from garment measurements", () => {
 
   it("treats a pants waist size equal to your waist as a good fit", () => {
     expect(recommendSize(pants, { waistCm: 32 * 2.54 })).toMatchObject({ kind: "recommended", size: "M" });
-    expect(recommendSize(pants, { waistCm: 36 * 2.54 })).toEqual({ kind: "too-small", source: "garment" });
+    expect(recommendSize(pants, { waistCm: 36 * 2.54 })).toMatchObject({ kind: "too-small", source: "garment" });
   });
 
   it("asks for the measurement the garment is sized by", () => {
