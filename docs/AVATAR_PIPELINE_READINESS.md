@@ -29,7 +29,7 @@ The code is split across three open draft PRs: app integration (#30), GPU-worker
 - Python syntax checks passed for the changed worker files.
 - The CameraHMR patch passed `git apply --check` against its pinned upstream commit, `65d11a0640d23c60f55ec82ae54298e9e7e549e0`.
 - The existing infrastructure PR's Terraform plan reported 10 additions, 2 in-place changes, and 0 destroys. This is a plan only; it did not create resources.
-- The GitHub “Build and test” check for PR #32 is running on commit `72c6363`; its result is not yet available.
+- The GitHub “Build and test” check passed on PR #32 commit `72c6363`. Its image-publish/deploy job was skipped, so no worker image or cloud service was deployed.
 
 These checks do **not** prove real inference, model accuracy, container compatibility, deployment, or the complete app workflow.
 
