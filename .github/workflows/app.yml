@@ -145,9 +145,9 @@ jobs:
           gcloud run services update "${SERVICE}" \
             --project "${PROJECT_ID}" \
             --region "${REGION}" \
+            --quiet \
             --container web --image "${IMAGE}:${GITHUB_SHA}" \
-            --container tryon --image "${TRYON_IMAGE}:${GITHUB_SHA}" \
-            --quiet
+            --container tryon --image "${TRYON_IMAGE}:${GITHUB_SHA}"
 
       - name: Check the live page shows this commit
         run: |
