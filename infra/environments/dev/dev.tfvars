@@ -20,3 +20,8 @@ bucket_name = "digital-twin-clothing-dev-app-storage"
 
 site_url         = "https://digitaltwinforclothing-878155745446.us-east4.run.app"
 google_client_id = "878155745446-b7ah5bedg15crtkdakkqmuebv78js452.apps.googleusercontent.com"
+
+# The GPU avatar worker VM and its token were created outside this Terraform; the live site already uses them.
+twin_worker_url             = "http://10.12.0.5:8000"
+twin_worker_token_secret_id = "avatar-worker-token-dev"
+tryon_initial_image         = "us-east4-docker.pkg.dev/digital-twin-clothing/digital-twin-dev/tryon:initial"

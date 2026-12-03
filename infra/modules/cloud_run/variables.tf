@@ -74,3 +74,29 @@ variable "google_client_secret_secret_id" {
   description = "Secret Manager secret that holds the Google OAuth client secret"
   type        = string
 }
+
+variable "twin_worker_url" {
+  description = "Private URL of the GPU avatar worker (the web app's photo upload flow and the try-on service call it)"
+  type        = string
+}
+
+variable "twin_worker_token_secret_id" {
+  description = "Secret Manager secret that holds the avatar worker's bearer token"
+  type        = string
+}
+
+variable "tryon_initial_image" {
+  description = "Try-on service image used only when the container is first created; the app pipeline replaces it"
+  type        = string
+}
+
+variable "tryon_memory" {
+  description = "Memory of the try-on service container"
+  type        = string
+  default     = "2Gi"
+}
+
+variable "tryon_bucket" {
+  description = "Private bucket where the try-on service keeps avatars and build state"
+  type        = string
+}

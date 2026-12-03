@@ -49,7 +49,13 @@ module "app" {
     google_secret_manager_secret.db_password.secret_id,
     google_secret_manager_secret.resend_api_key.secret_id,
     google_secret_manager_secret.google_client_secret.secret_id,
+    var.twin_worker_token_secret_id,
   ]
+
+  twin_worker_url             = var.twin_worker_url
+  twin_worker_token_secret_id = var.twin_worker_token_secret_id
+  tryon_initial_image         = var.tryon_initial_image
+  tryon_bucket                = google_storage_bucket.tryon_data.name
 
   project_id               = var.project_id
   storage_bucket           = google_storage_bucket.app_storage.name
@@ -68,6 +74,15 @@ module "app" {
 }
 
 # Private storage for photos and avatar files.
+# Avatars and build state of the try-on service (private, mounted into its container).
+resource "google_storage_bucket" "tryon_data" {
+  name                        = "${var.project_id}-${var.environment}-tryon-data"
+  location                    = upper(var.region)
+  uniform_bucket_level_access = true
+  public_access_prevention    = "enforced"
+  force_destroy               = true # dev only, so terraform destroy can clean up after grading
+}
+
 resource "google_storage_bucket" "app_storage" {
   name                        = var.bucket_name
   location                    = upper(var.region)

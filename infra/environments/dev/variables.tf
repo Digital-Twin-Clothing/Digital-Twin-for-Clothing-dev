@@ -73,3 +73,18 @@ variable "google_client_id" {
   description = "Client ID of the Google OAuth client for sign in with Google (not a secret)"
   type        = string
 }
+
+variable "twin_worker_url" {
+  description = "Private URL of the GPU avatar worker VM"
+  type        = string
+}
+
+variable "twin_worker_token_secret_id" {
+  description = "Secret Manager secret that holds the avatar worker's bearer token (created with the worker, not by this Terraform)"
+  type        = string
+}
+
+variable "tryon_initial_image" {
+  description = "Try-on service image used when its container is first created; the app pipeline replaces it on every merge"
+  type        = string
+}
