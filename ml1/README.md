@@ -99,3 +99,9 @@ A worker that returns a body without `skeleton` produces a profile whose try-on 
 | `ML1_KEEP_MODELS` | `1` | Keep both models loaded between jobs. `0` frees them after each job (slower, far less idle memory on a small laptop). |
 | `ML1_TORCH_THREADS` | all cores but two (CPU only) | Threads PyTorch may use, so the machine stays responsive during a build. Ignored on a GPU unless set. |
 | `ML1_DETECTOR_DEVICE` | `cpu` | Person detector device; the deployed worker sets `cuda`. |
+
+## Keeping the deployed worker up to date
+
+The GPU VM's startup script (`worker-startup.sh`) runs the worker from the `avatar-worker:latest` image that CI publishes when `ml1/` changes on `main`. It also installs a systemd timer (`avatar-worker-update.timer`) that, every 5 minutes, pulls `:latest` and, if the image changed and no job is queued or running, re-runs the startup script to restart the worker on it. After a merge to `main` the worker therefore updates itself within about 15 minutes (image build, then the next timer tick). Look at `journalctl -t avatar-worker-update` on the VM to see what it did.
+
+To change the script on an existing VM, update its `startup-script` metadata, then run `sudo google_metadata_script_runner startup` on the VM.

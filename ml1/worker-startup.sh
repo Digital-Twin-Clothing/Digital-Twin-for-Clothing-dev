@@ -122,6 +122,49 @@ printf 'ML1_API_TOKEN=%s\n' "$(cat /run/avatar-worker-token)" > /run/avatar-work
 chmod 600 /run/avatar-worker.env
 rm -f /run/avatar-worker-token
 
+# --- Keep the worker up to date: every 5 minutes, if a newer :latest image was published, restart the
+# --- worker on it (by re-running this script). Never while a build is queued or running.
+cat >/usr/local/bin/avatar-worker-update <<'UPDATER'
+#!/usr/bin/env bash
+exec 9>/run/avatar-worker-update.lock
+flock -n 9 || exit 0
+IMAGE="__IMAGE__"
+running="$(docker inspect --format '{{.Image}}' avatar-worker 2>/dev/null || true)"
+docker pull -q "$IMAGE" >/dev/null 2>&1 || exit 0
+newest="$(docker image inspect --format '{{.Id}}' "$IMAGE")"
+if [ -n "$running" ] && [ "$running" = "$newest" ]; then exit 0; fi
+for status in /var/lib/twin/jobs/*/status.json; do
+  [ -f "$status" ] || continue
+  if grep -qE '"status": *"(queued|processing)"' "$status"; then
+    logger -t avatar-worker-update "new image available, worker busy: will try again later"
+    exit 0
+  fi
+done
+logger -t avatar-worker-update "restarting the worker on $newest"
+google_metadata_script_runner startup
+UPDATER
+sed -i "s|__IMAGE__|$IMAGE|" /usr/local/bin/avatar-worker-update
+chmod 0755 /usr/local/bin/avatar-worker-update
+cat >/etc/systemd/system/avatar-worker-update.service <<'UNIT'
+[Unit]
+Description=Update the avatar worker when a newer image is published
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/avatar-worker-update
+UNIT
+cat >/etc/systemd/system/avatar-worker-update.timer <<'UNIT'
+[Unit]
+Description=Check for a newer avatar worker image every 5 minutes
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec=5min
+[Install]
+WantedBy=timers.target
+UNIT
+systemctl daemon-reload
+systemctl enable --now avatar-worker-update.timer
+
+
 docker pull "$IMAGE"
 docker run --rm --gpus all --entrypoint python "$IMAGE" -c \
   'import torch; assert torch.cuda.is_available(), "CUDA is unavailable inside the worker container"; print(torch.cuda.get_device_name(0))'
