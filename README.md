@@ -160,6 +160,8 @@ The instructor's Owner invitations have been sent and show as pending (grey role
 
 **Digital Twins** is a 3D virtual fitting room for the web. Shoppers create a 3D avatar from four photos (front, back, left and right), try on clothing in a 3D viewer and get a size recommendation. The MVP is built on top of this platform; this assignment only proves the delivery path works.
 
+For the current avatar-generation architecture, worker deployment notes, verification status, and teammate next steps, see the [avatar worker handoff](docs/AVATAR_WORKER_HANDOFF.md).
+
 ### Tech stack (MVP)
 
 | Layer | Technologies |

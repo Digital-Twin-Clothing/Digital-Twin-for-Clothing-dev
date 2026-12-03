@@ -1,5 +1,7 @@
 # Avatar pipeline readiness
 
+> **Status notice:** This is a historical snapshot from before the successful V100 test and the consolidated worker implementation in PR #30. Its claims about the worker, inference, and open PR scope may be outdated. Use the [avatar worker handoff](./AVATAR_WORKER_HANDOFF.md) for the current design, verification, integration coordination, and next steps; recheck live cloud status before relying on any deployment details below.
+
 ## Executive summary
 
 The project now has a proposed end-to-end path:
