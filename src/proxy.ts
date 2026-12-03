@@ -1,35 +1,28 @@
 import NextAuth from "next-auth";
+import { NextResponse } from "next/server";
 import { authConfig } from "@/lib/auth.config";
 
 const { auth } = NextAuth(authConfig);
-import { NextResponse } from "next/server";
+
+// Protected routes that require authentication
+const protectedRoutes = ["/dashboard", "/profile", "/create-avatar"];
+
+// Auth routes (login/signup) that should redirect to home if already logged in
+const authRoutes = ["/login", "/signup"];
 
 export default auth((req) => {
   const { pathname } = req.nextUrl;
   const isAuthenticated = !!req.auth;
 
-  // Define protected routes that require authentication
-  const protectedRoutes = ["/dashboard", "/profile", "/settings", "/create-avatar"];
-
-  // Define auth routes (login/signup) that should redirect to home if already logged in
-  const authRoutes = ["/login", "/signup"];
-
-  // Check if the current path is a protected route
-  const isProtectedRoute = protectedRoutes.some((route) =>
-    pathname.startsWith(route)
-  );
-
-  // Check if the current path is an auth route
+  const isProtectedRoute = protectedRoutes.some((route) => pathname.startsWith(route));
   const isAuthRoute = authRoutes.some((route) => pathname.startsWith(route));
 
-  // Redirect to login if trying to access protected route without authentication
   if (isProtectedRoute && !isAuthenticated) {
     const loginUrl = new URL("/login", req.url);
     loginUrl.searchParams.set("callbackUrl", pathname);
     return NextResponse.redirect(loginUrl);
   }
 
-  // Redirect to home if trying to access auth routes while already authenticated
   if (isAuthRoute && isAuthenticated) {
     return NextResponse.redirect(new URL("/", req.url));
   }
@@ -37,7 +30,6 @@ export default auth((req) => {
   return NextResponse.next();
 });
 
-// Configure which routes the middleware should run on
 export const config = {
   matcher: [
     /*

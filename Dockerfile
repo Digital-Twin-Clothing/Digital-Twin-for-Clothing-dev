@@ -19,6 +19,9 @@ ENV NODE_ENV=production \
     COMMIT_SHA=$COMMIT_SHA
 COPY --from=builder --chown=node:node /app/.next/standalone ./
 COPY --from=builder --chown=node:node /app/.next/static ./.next/static
+# Static files such as the 3D body model (standalone builds don't include public/ on their own).
+COPY --from=builder --chown=node:node /app/public ./public
+COPY --from=builder --chown=node:node /app/tryon-service/catalog/catalog.json ./tryon-service/catalog/catalog.json
 # Run as the unprivileged "node" user that the base image provides, not root.
 USER node
 EXPOSE 8080

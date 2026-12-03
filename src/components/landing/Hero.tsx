@@ -11,8 +11,7 @@ const HEADLINE = ["Four photos.", "One twin.", "Every fit."];
 
 const STATS = [
   { value: 4, prefix: "", suffix: "", label: "photos" },
-  { value: 90, prefix: "~", suffix: "s", label: "to reconstruct" },
-  { value: 10475, prefix: "", suffix: "", label: "mesh vertices" },
+  { value: 5, prefix: "~", suffix: " min", label: "to build your 3D body" },
 ];
 
 const MEASUREMENTS = [
@@ -78,14 +77,17 @@ export function Hero() {
           ))}
         </h1>
         <p className={cx("max-w-[440px] text-[17px] text-mute", reveal)} style={delay(0.6)}>
-          Upload front, back, side and T‑pose photos. We build a 3D avatar with your real proportions and
-          show how each garment fits before you order.
+          Upload front, back, left, and right side photos. We reconstruct a 3D avatar with your real
+          proportions and show how each garment fits before you order.
         </p>
         <div className={cx("mb-12 mt-8 flex flex-wrap gap-3", reveal)} style={delay(0.7)}>
-          <Button href="#cta" variant="primary" arrow>
+          <Button href="/create-avatar" variant="primary" arrow>
             Create my avatar
           </Button>
-          <Button href="#how">See how it works</Button>
+          <Button href="/try-on" arrow>
+            Try on in 3D
+          </Button>
+          <Button href="#how">How it works</Button>
         </div>
         <div className={cx("flex max-w-[520px] gap-6 border-t border-line pt-[22px] md:gap-11", reveal)} style={delay(0.8)}>
           {STATS.map((s) => (

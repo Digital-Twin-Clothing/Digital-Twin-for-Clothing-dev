@@ -3,7 +3,13 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth-helpers";
 import { db } from "@/lib/db";
 import { formatHeight } from "@/lib/height";
-import { AvatarModel } from "@/components/avatar/AvatarModel";
+// import { DEFAULT_HEIGHT_CM, getMeasurements } from "@/lib/body-profile"; // hidden for now
+// import { Mannequin } from "@/components/profile/Mannequin"; // stand-in body: hidden for now
+// import { MeasurementsForm } from "@/components/profile/MeasurementsForm"; // hidden for now
+import { checkAvatarBuild, fetchLiveAvatarProfile, reconstructUserAvatar, userAvatarId } from "@/lib/tryon";
+import { ProfileAvatarSection } from "@/components/tryon/ProfileAvatarSection";
+import { ProfileDataControls } from "@/components/tryon/ProfileDataControls";
+import { PILL, Row, SectionHead } from "@/components/profile/profile-ui";
 
 const SLOTS = [
   ["front", "Front"],
@@ -19,86 +25,107 @@ export default async function ProfilePage() {
   const [record] = await db.get(db.key(["AvatarPhotos", user.id]));
   const photos: Record<string, string> = record?.photos ?? {};
   const hasPhotos = SLOTS.some(([slot]) => photos[slot]);
+  const allPhotosUploaded = record?.status === "uploaded";
   const updatedAt: Date | undefined = record?.updatedAt;
+
+  const avatarId = userAvatarId(user.id);
+  let liveAvatar = await fetchLiveAvatarProfile(avatarId);
+  // With photos uploaded:
+  //  - no 3D body yet, or only the stand-in: start building the real one (returns straight away);
+  //  - a body already exists: ask whether a rebuild is running (for example after replacing the photos),
+  //    so the page can say so instead of showing the old body as if nothing were happening.
+  // A failed build is left as it is until the person asks again.
+  const standIn = !liveAvatar || liveAvatar.reconstruction_mode === "smplx_template_fallback";
+  // "pending" was saved when the photos went up but the 3D service could not be reached: the new photos
+  // were never processed, so the body shown would be an old one. Start the build now.
+  const neverStarted = record?.avatarStatus === "pending";
+  const build = allPhotosUploaded
+    ? standIn || neverStarted
+      ? await reconstructUserAvatar(user.id)
+      : await checkAvatarBuild(user.id)
+    : null;
+  if (build?.avatarStatus === "ready") {
+    liveAvatar = await fetchLiveAvatarProfile(avatarId);
+  }
 
   return (
     <div className="min-h-screen bg-bg">
-      <div className="mx-auto max-w-4xl px-6 py-20">
+      <div className="mx-auto max-w-5xl px-6 py-16">
         <Link href="/" className="mb-8 inline-flex items-center text-sm text-mute transition-colors hover:text-ink">
           ← Back to home
         </Link>
-        <h1 className="mb-3 font-serif text-4xl text-ink">Your profile</h1>
+        <h1 className="mb-12 font-serif text-4xl text-ink">Your profile</h1>
 
-        <div className="mb-10 rounded-2xl border border-line bg-card p-8">
-          <div className="flex justify-between border-b border-line py-3">
-            <span className="text-mute">Name</span>
-            <span className="font-medium text-ink">{user.name}</span>
-          </div>
-          <div className={"flex justify-between py-3" + (typeof record?.heightCm === "number" ? " border-b border-line" : "")}>
-            <span className="text-mute">Email</span>
-            <span className="font-medium text-ink">{user.email}</span>
-          </div>
-          {typeof record?.heightCm === "number" && (
-            <div className="flex justify-between py-3">
-              <span className="text-mute">Height</span>
-              <span className="font-medium text-ink">{formatHeight(record.heightCm)}</span>
+        <ProfileAvatarSection
+          avatarId={avatarId}
+          initialReady={!!liveAvatar}
+          hasPhotos={allPhotosUploaded}
+          initialMeasurements={liveAvatar?.measurements_cm ?? record?.measurementsCm ?? null}
+          initialEstimated={liveAvatar?.estimated_cm ?? null}
+          initialMode={liveAvatar?.reconstruction_mode ?? record?.reconstructionMode ?? null}
+          initialBuilding={build?.avatarStatus === "building"}
+          initialStartedAt={build?.startedAt ?? null}
+          initialError={build?.avatarStatus === "error" ? (build.error ?? null) : null}
+          account={
+            <div>
+              <SectionHead title="Account" />
+              <dl>
+                <Row label="Name" value={user.name} />
+                <Row label="Email" value={user.email} />
+                {typeof record?.heightCm === "number" && <Row label="Height" value={formatHeight(record.heightCm)} />}
+              </dl>
             </div>
+          }
+        />
+
+        {/* The typed measurements form is hidden for now (the 3D body supplies the sizes):
+        <div id="measurements" className="mb-10 scroll-mt-24">
+          <h2 className="mb-4 font-serif text-2xl text-ink">Your measurements</h2>
+          <MeasurementsForm initial={null} />
+        </div>
+        */}
+
+        <section className="mt-20">
+          <SectionHead
+            title="Your photos"
+            note={
+              updatedAt
+                ? `Last updated ${updatedAt.toLocaleDateString("en-US", { dateStyle: "medium" })}${record?.status === "uploading" ? " · upload incomplete" : ""}`
+                : undefined
+            }
+            action={
+              <Link href="/create-avatar" className={PILL}>
+                {hasPhotos ? "Replace photos" : "Upload photos"}
+              </Link>
+            }
+          />
+          {hasPhotos ? (
+            <ul className="grid grid-cols-2 gap-5 md:grid-cols-4">
+              {SLOTS.map(([slot, label]) => (
+                <li key={slot}>
+                  <div className="aspect-[3/4] overflow-hidden rounded-xl border border-line bg-card">
+                    {photos[slot] ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={`/api/avatar-photos/${slot}?v=${updatedAt?.getTime() ?? 0}`}
+                        alt={`${label} view`}
+                        loading="lazy"
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-full items-center justify-center text-sm text-mute">Missing</div>
+                    )}
+                  </div>
+                  <p className="mt-2 text-xs text-mute">{label}</p>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-mute">You haven&apos;t uploaded any photos yet.</p>
           )}
-        </div>
+        </section>
 
-        <div className="mb-6 flex items-end justify-between gap-4">
-          <div>
-            <h2 className="font-serif text-2xl text-ink">Your avatar photos</h2>
-            {updatedAt && (
-              <p className="mt-1 text-sm text-mute">
-                Last updated {updatedAt.toLocaleDateString("en-US", { dateStyle: "medium" })}
-                {record?.status !== "uploaded" && " · upload incomplete"}
-              </p>
-            )}
-          </div>
-          <Link
-            href={hasPhotos ? "/create-avatar?replace=1" : "/create-avatar"}
-            className="rounded-full border border-ink px-5 py-2 text-sm text-ink transition-colors hover:bg-ink hover:text-bg"
-          >
-            {hasPhotos ? "Replace photos" : "Upload photos"}
-          </Link>
-        </div>
-
-        {record?.avatarGlbPath && (
-          <section className="mb-10">
-            <h2 className="mb-4 font-serif text-2xl text-ink">Your 3D avatar</h2>
-            <AvatarModel
-              src={`/api/avatar/model?v=${record.avatarUpdatedAt instanceof Date ? record.avatarUpdatedAt.getTime() : 0}`}
-            />
-          </section>
-        )}
-
-        {hasPhotos ? (
-          <ul className="grid grid-cols-2 gap-5 md:grid-cols-4">
-            {SLOTS.map(([slot, label]) => (
-              <li key={slot}>
-                <div className="aspect-[3/4] overflow-hidden rounded-xl border border-line bg-card">
-                  {photos[slot] ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={`/api/avatar-photos/${slot}?v=${updatedAt?.getTime() ?? 0}`}
-                      alt={`${label} view`}
-                      loading="lazy"
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <div className="flex h-full items-center justify-center text-sm text-mute">Missing</div>
-                  )}
-                </div>
-                <p className="mt-2 text-sm text-mute">{label}</p>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="rounded-2xl border border-line bg-card p-8 text-mute">
-            You haven&apos;t uploaded any photos yet.
-          </p>
-        )}
+        <ProfileDataControls hasAvatarData={hasPhotos || !!liveAvatar} />
       </div>
     </div>
   );

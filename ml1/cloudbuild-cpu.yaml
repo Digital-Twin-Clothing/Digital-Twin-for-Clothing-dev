@@ -1,0 +1,11 @@
+# Builds the CPU image of the ML1 twin worker on Google Cloud Build (no Docker needed locally).
+# Used by deploy-cloudrun-cpu.sh:
+#   gcloud builds submit ml1 --config ml1/cloudbuild-cpu.yaml --substitutions _IMAGE=<image>
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "-t", "${_IMAGE}", "-f", "Dockerfile.cpu", "."]
+images: ["${_IMAGE}"]
+# detectron2 compiles from source, which takes a while.
+timeout: 3600s
+options:
+  machineType: E2_HIGHCPU_8

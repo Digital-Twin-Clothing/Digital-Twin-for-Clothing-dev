@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { SessionProvider } from "@/components/providers/SessionProvider";
-import { auth } from "@/lib/auth";
+import { CartProvider } from "@/components/providers/CartProvider";
+import { AvatarBuildProvider } from "@/components/providers/AvatarBuildProvider";
+import { BuildStatus } from "@/components/tryon/BuildStatus";
+import { BagLink } from "@/components/shop/BagLink";
 
 export const metadata: Metadata = {
   title: "Digital Twins — Virtual fitting room",
@@ -9,9 +12,7 @@ export const metadata: Metadata = {
     "Create a 3D avatar from four photos and try on garments with fit assessment and size prediction.",
 };
 
-export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const session = await auth();
-
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
       <head>
@@ -25,7 +26,15 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         />
       </head>
       <body>
-        <SessionProvider session={session}>{children}</SessionProvider>
+        <SessionProvider>
+          <AvatarBuildProvider>
+            <CartProvider>
+              {children}
+              <BagLink />
+              <BuildStatus />
+            </CartProvider>
+          </AvatarBuildProvider>
+        </SessionProvider>
       </body>
     </html>
   );

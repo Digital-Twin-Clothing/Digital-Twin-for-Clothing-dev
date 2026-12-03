@@ -4,14 +4,14 @@ export function appUrl(): string {
   return (process.env.APP_URL ?? process.env.AUTH_URL ?? "http://localhost:3000").replace(/\/$/, "");
 }
 
-export async function sendVerificationEmail(to: string, name: string, token: string) {
+export async function sendVerificationEmail(to: string, name: string, token: string): Promise<string | void> {
   const link = `${appUrl()}/api/auth/verify?token=${token}`;
   const apiKey = process.env.RESEND_API_KEY;
 
   if (!apiKey) {
     if (process.env.NODE_ENV === "production") throw new Error("RESEND_API_KEY is not set");
     console.log(`\n[dev] No RESEND_API_KEY set. Verification link for ${to}:\n${link}\n`);
-    return;
+    return link;
   }
 
   const { error } = await new Resend(apiKey).emails.send({

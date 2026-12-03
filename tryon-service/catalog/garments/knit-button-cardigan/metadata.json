@@ -1,0 +1,89 @@
+{
+  "garment_id": "knit-button-cardigan",
+  "name": "Fine-Knit Button Cardigan",
+  "brand_style": "COS Knitwear",
+  "shop_type": "Sweaters & Hoodies",
+  "price": 135.0,
+  "description": "Relaxed V-neck knit cardigan with front horn buttons, ribbed trim, and soft draped sleeves.",
+  "category": "top",
+  "rest_pose": "t_pose",
+  "flatten_root_transform": true,
+  "source_license": "MIT (TechAngelX/softwear)",
+  "rig_version": "smplx_v1.2",
+  "skeleton_joints": 22,
+  "fabric_type": "85% Merino Wool / 15% Cashmere",
+  "fabric_stretch_pct": {
+    "warp": 5.0,
+    "weft": 14.0
+  },
+  "thickness_mm": 2.0,
+  "ease_cm": {
+    "chest": 5.0,
+    "waist": 5.0
+  },
+  "color_hex": "#5E636B",
+  "sizes": [
+    "S",
+    "M",
+    "L",
+    "XL"
+  ],
+  "variants": {
+    "S": {
+      "size": "S",
+      "size_scale": 0.92,
+      "glb_path": "catalog/garments/knit-button-cardigan/knit-button-cardigan_M.glb",
+      "glb_size_kb": 1294.3,
+      "vertex_count": 12268,
+      "face_count": 18603,
+      "measurements_cm": {
+        "chest_cm": 90.3,
+        "waist_cm": 82.8,
+        "shoulder_cm": 46.0,
+        "body_length_cm": 62.2
+      }
+    },
+    "M": {
+      "size": "M",
+      "size_scale": 1.0,
+      "glb_path": "catalog/garments/knit-button-cardigan/knit-button-cardigan_M.glb",
+      "glb_size_kb": 1294.3,
+      "vertex_count": 12268,
+      "face_count": 18603,
+      "measurements_cm": {
+        "chest_cm": 98.1,
+        "waist_cm": 90.0,
+        "shoulder_cm": 50.0,
+        "body_length_cm": 63.5
+      }
+    },
+    "L": {
+      "size": "L",
+      "size_scale": 1.09,
+      "glb_path": "catalog/garments/knit-button-cardigan/knit-button-cardigan_M.glb",
+      "glb_size_kb": 1294.3,
+      "vertex_count": 12268,
+      "face_count": 18603,
+      "measurements_cm": {
+        "chest_cm": 106.9,
+        "waist_cm": 98.1,
+        "shoulder_cm": 54.5,
+        "body_length_cm": 64.9
+      }
+    },
+    "XL": {
+      "size": "XL",
+      "size_scale": 1.18,
+      "glb_path": "catalog/garments/knit-button-cardigan/knit-button-cardigan_M.glb",
+      "glb_size_kb": 1294.3,
+      "vertex_count": 12268,
+      "face_count": 18603,
+      "measurements_cm": {
+        "chest_cm": 115.8,
+        "waist_cm": 106.2,
+        "shoulder_cm": 59.0,
+        "body_length_cm": 66.4
+      }
+    }
+  }
+}

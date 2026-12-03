@@ -3,17 +3,22 @@ import { Reveal, RevealLines } from "@/components/ui/Reveal";
 
 export function Cta() {
   return (
-    <section id="cta" className="border-t border-line px-[var(--pad)] py-40 text-center">
+    <section id="cta" className="border-t border-line px-[var(--pad)] py-36 text-center">
       <Reveal as="p" className="eyebrow">
-        Takes about two minutes
+        Two minutes for the photos, a few more to build
       </Reveal>
       <RevealLines
         className="mb-10 mt-3.5 font-serif text-[clamp(56px,10vw,150px)] font-normal leading-none"
         lines={["Meet your", <em key="twin" className="text-mute">twin.</em>]}
       />
-      {/* <Button href="#" variant="primary" arrow magnetic>
-        Start with four photos
-      </Button> */}
+      <div className="flex flex-wrap items-center justify-center gap-3">
+        <Button href="/create-avatar" variant="primary" arrow magnetic>
+          Create my avatar
+        </Button>
+        <Button href="/try-on" arrow>
+          Try on in 3D
+        </Button>
+      </div>
     </section>
   );
 }

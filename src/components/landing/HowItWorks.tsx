@@ -8,22 +8,22 @@ const STEPS = [
   {
     tag: "01 — CAPTURE",
     title: "Four guided photos",
-    body: "A silhouette overlay and a self‑timer help you hold each pose. Blurry or cropped shots are caught on your device before anything uploads.",
+    body: "Upload front, back, left side, and right side photos in good lighting with your arms resting naturally at your sides.",
   },
   {
     tag: "02 — DETECT",
     title: "Pose & silhouette",
-    body: "Pose landmarks and a clean body mask are extracted from every angle, so the background never affects your shape.",
+    body: "We find the person in each of the four photos and crop to them, so the background never affects your shape.",
   },
   {
     tag: "03 — RECONSTRUCT",
     title: "Your 3D twin",
-    body: "A parametric body is fitted to all four views and scaled to your real height, giving you measurements you can trust.",
+    body: "A parametric SMPL‑X body is fitted to all four views and scaled to your real height, giving you measurements you can trust.",
   },
   {
     tag: "04 — TRY ON",
     title: "Dress it, turn it",
-    body: "Garments rigged to the same skeleton drape onto your twin. Spin it 360° and switch sizes instantly.",
+    body: "Garments rigged to the same skeleton are fitted onto your twin. Spin it 360° and switch sizes or styles on the try-on page.",
   },
 ];
 
@@ -50,10 +50,10 @@ function Chip({ children }: { children: string }) {
 }
 
 const PHOTOS = [
-  { label: "Front", side: false, fill: undefined },
-  { label: "Back", side: false, fill: "#e9e6df" },
-  { label: "Side", side: true, fill: undefined },
-  { label: "T‑pose", side: true, fill: undefined, tpose: true },
+  { label: "Front", transform: undefined, fill: undefined },
+  { label: "Back", transform: undefined, fill: "#e9e6df" },
+  { label: "Left side", transform: "translate(50,0) scale(.5,1)", fill: undefined },
+  { label: "Right side", transform: "translate(150,0) scale(-.5,1)", fill: "#e9e6df" },
 ];
 
 function CaptureScene() {
@@ -66,8 +66,7 @@ function CaptureScene() {
           style={delay(0.05 + i * 0.1)}
         >
           <svg viewBox="0 0 200 400" className="h-[72%]" style={p.fill ? ({ "--ff": p.fill } as React.CSSProperties) : undefined}>
-            <use href="#body" transform={p.side ? "translate(50,0) scale(.5,1)" : undefined} />
-            {p.tpose && <circle cx={100} cy={110} r={9} fill="#141414" />}
+            <use href="#body" transform={p.transform} />
           </svg>
           <small className="flex items-center gap-1.5 text-[11px] uppercase tracking-[0.1em] text-mute">
             <b className="font-medium text-ink">✓</b>
@@ -91,7 +90,7 @@ function DetectScene() {
           ))}
         </g>
       </svg>
-      <Chip>33 landmarks · body mask</Chip>
+      <Chip>Person found · 4 views</Chip>
     </>
   );
 }
@@ -118,7 +117,7 @@ function TryOnScene() {
         <use href="#body" />
         <use href="#shirtPath" fill="#141414" />
       </svg>
-      <Chip>Oxford shirt · Size M · Good fit</Chip>
+      <Chip>Smart Shirt · Size M · Good fit</Chip>
     </>
   );
 }

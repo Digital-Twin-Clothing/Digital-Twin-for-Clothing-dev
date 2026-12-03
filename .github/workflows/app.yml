@@ -27,6 +27,7 @@ env:
   REGION: us-east4
   SERVICE: digitaltwinforclothing
   IMAGE: us-east4-docker.pkg.dev/digital-twin-clothing/digital-twin-dev/web
+  TRYON_IMAGE: us-east4-docker.pkg.dev/digital-twin-clothing/digital-twin-dev/tryon
   WORKLOAD_IDENTITY_PROVIDER: projects/878155745446/locations/global/workloadIdentityPools/github/providers/github-dev
   SERVICE_ACCOUNT: github-deployer@digital-twin-clothing.iam.gserviceaccount.com
 
@@ -79,9 +80,34 @@ jobs:
         env:
           NEXT_TELEMETRY_DISABLED: "1"
 
+  python:
+    name: Python tests (worker and try-on service)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r tryon-service/requirements.txt
+          python -m pip install pytest httpx pillow python-multipart
+
+      - name: Avatar worker API tests (the model is stubbed, no GPU needed)
+        run: python -m pytest ml1/tests -q
+
+      - name: Try-on service tests
+        working-directory: tryon-service
+        run: python -m pytest tests -q
+
   deploy:
     name: Push image and deploy to dev
-    needs: test
+    needs: [test, python]
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     steps:
@@ -106,12 +132,21 @@ jobs:
       - name: Push the image
         run: docker push "${IMAGE}:${GITHUB_SHA}"
 
+      # The try-on service runs next to the web app in the same Cloud Run service (a second
+      # container), so both images are rolled out together.
+      - name: Build the try-on service image, tagged with the commit SHA
+        run: docker build -f tryon-service/Dockerfile -t "${TRYON_IMAGE}:${GITHUB_SHA}" .
+
+      - name: Push the try-on service image
+        run: docker push "${TRYON_IMAGE}:${GITHUB_SHA}"
+
       - name: Deploy to Cloud Run
         run: |
           gcloud run services update "${SERVICE}" \
             --project "${PROJECT_ID}" \
             --region "${REGION}" \
-            --image "${IMAGE}:${GITHUB_SHA}" \
+            --container web --image "${IMAGE}:${GITHUB_SHA}" \
+            --container tryon --image "${TRYON_IMAGE}:${GITHUB_SHA}" \
             --quiet
 
       - name: Check the live page shows this commit
@@ -130,4 +165,17 @@ jobs:
             sleep 10
           done
           echo "::error::$url does not show commit ${GITHUB_SHA}"
+          exit 1
+
+      - name: Check the try-on service answers through the live site
+        run: |
+          url=$(gcloud run services describe "${SERVICE}" --project "${PROJECT_ID}" --region "${REGION}" --format='value(status.url)')
+          for _ in 1 2 3 4 5 6; do
+            if curl -fsS "$url/api/tryon/health" | grep -q '"status":"ok"'; then
+              echo "Try-on service is up at $url/api/tryon/health"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::The try-on service did not answer at $url/api/tryon/health"
           exit 1

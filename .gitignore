@@ -41,3 +41,7 @@ override.tf.json
 Thumbs.db
 .vscode/
 .idea/
+
+# Local dev data & 3D try-on generated cache
+.local-data/
+tryon-service/fitted_outputs/

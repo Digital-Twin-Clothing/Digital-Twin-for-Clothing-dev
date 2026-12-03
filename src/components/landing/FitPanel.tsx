@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Button } from "@/components/ui/Button";
 import { Reveal } from "@/components/ui/Reveal";
 import { FIT_BY_SIZE, REGIONS, SIZES, type Size } from "@/lib/fit-data";
 import { cx } from "@/lib/motion";
@@ -28,7 +29,7 @@ export function FitPanel() {
       </Reveal>
 
       <Reveal delay={0.15}>
-        <p className="eyebrow">Fit assessment</p>
+        <p className="eyebrow">Fit preview · Smart Shirt</p>
         <h2 className="mb-[18px] mt-3.5 font-serif text-[clamp(40px,5vw,72px)] font-normal leading-none tracking-[-0.01em]">
           Know your size
           <br />
@@ -85,18 +86,28 @@ export function FitPanel() {
           );
         })}
 
-        <div className="mt-[34px] flex items-center gap-3.5 border-t border-line pt-[22px]" aria-live="polite">
-          <span key={size} className="fade-up font-serif text-[30px]">
-            {fit.verdict}
-          </span>
-          <span
-            className={cx(
-              "rounded-full border border-ink px-2.5 py-1 text-xs transition-opacity duration-300",
-              fit.recommended ? "opacity-100" : "opacity-0",
-            )}
-          >
-            Recommended
-          </span>
+        <div className="mt-[34px] flex flex-wrap items-center justify-between gap-4 border-t border-line pt-[22px]" aria-live="polite">
+          <div className="flex items-center gap-3.5">
+            <span key={size} className="fade-up font-serif text-[30px]">
+              {fit.verdict}
+            </span>
+            <span
+              className={cx(
+                "rounded-full border border-ink px-2.5 py-1 text-xs transition-opacity duration-300",
+                fit.recommended ? "opacity-100" : "opacity-0",
+              )}
+            >
+              Recommended
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-2.5">
+            <Button href={`/try-on?item=softwear-smartshirttop&size=${size}`} variant="primary" size="sm" arrow>
+              Try fit in 3D
+            </Button>
+            <Button href="/shop" size="sm">
+              Browse shop
+            </Button>
+          </div>
         </div>
       </Reveal>
     </section>

@@ -1,5 +1,7 @@
 import asyncio
+import hashlib
 import hmac
+import io
 import json
 import logging
 import os
@@ -12,6 +14,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import AsyncIterator
 
+from PIL import Image, UnidentifiedImageError
 from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 
@@ -175,7 +178,23 @@ async def create_twin_job(
             raise HTTPException(status_code=422, detail=f"{view} photo is empty")
         if len(data) > MAX_PHOTO_BYTES:
             raise HTTPException(status_code=413, detail=f"{view} photo exceeds 10 MB")
+        # The declared type is not enough: the file itself must be a real JPEG, PNG or WebP image.
+        try:
+            with Image.open(io.BytesIO(data)) as image:
+                image.verify()
+                real_format = image.format
+        except (UnidentifiedImageError, OSError, SyntaxError):
+            raise HTTPException(status_code=422, detail=f"{view} photo must be JPEG, PNG or WebP") from None
+        if real_format not in {"JPEG", "PNG", "WEBP"}:
+            raise HTTPException(status_code=422, detail=f"{view} photo must be JPEG, PNG or WebP")
         contents[view] = (extension, data)
+
+    # What this request contains: the same Idempotency-Key with other photos or height is a mistake.
+    fingerprint = hashlib.sha256()
+    fingerprint.update(f"{height_cm:.2f}".encode())
+    for view in VIEWS:
+        fingerprint.update(contents[view][1])
+    request_digest = fingerprint.hexdigest()
 
     existing_status: str | None = None
     with jobs_lock:
@@ -184,11 +203,15 @@ async def create_twin_job(
             if not status_path.is_file():
                 raise HTTPException(status_code=503, detail="Existing avatar job is incomplete")
             existing_status = json.loads(status_path.read_text(encoding="utf-8")).get("status", "queued")
+            digest_path = job_dir / "request.sha256"
+            if digest_path.is_file() and digest_path.read_text(encoding="utf-8").strip() != request_digest:
+                raise HTTPException(status_code=409, detail="This Idempotency-Key was already used with different photos or height")
         else:
             job_dir.mkdir(mode=0o700, parents=True)
             for view, (extension, data) in contents.items():
                 (job_dir / f"{view}{extension}").write_bytes(data)
             _write_json(job_dir / "user_input.json", {"height_cm": height_cm})
+            (job_dir / "request.sha256").write_text(request_digest, encoding="utf-8")
             _write_status(job_dir, "queued")
 
     if existing_status is not None:

@@ -1,0 +1,78 @@
+{
+  "garment_id": "relaxed-denim-jeans",
+  "name": "Relaxed Selvedge Denim Jeans",
+  "brand_style": "Taylor Stitch Denim",
+  "shop_type": "Jeans",
+  "price": 128.0,
+  "description": "13oz indigo selvedge denim jeans with relaxed straight leg and contrast stitching.",
+  "category": "bottom",
+  "rig_version": "smplx_v1.2",
+  "skeleton_joints": 22,
+  "fabric_type": "100% 13oz Indigo Selvedge Denim",
+  "fabric_stretch_pct": {
+    "warp": 0.5,
+    "weft": 1.5
+  },
+  "thickness_mm": 2.6,
+  "ease_cm": {
+    "waist": 2.0,
+    "hips": 3.5
+  },
+  "color_hex": "#304B72",
+  "sizes": [
+    "S",
+    "M",
+    "L",
+    "XL"
+  ],
+  "variants": {
+    "S": {
+      "size": "S",
+      "glb_path": "catalog/garments/relaxed-denim-jeans/relaxed-denim-jeans_S.glb",
+      "glb_size_kb": 250.3,
+      "vertex_count": 2336,
+      "face_count": 4384,
+      "measurements_cm": {
+        "waist_cm": 83.0,
+        "hips_cm": 96.4,
+        "inseam_cm": 70.0
+      }
+    },
+    "M": {
+      "size": "M",
+      "glb_path": "catalog/garments/relaxed-denim-jeans/relaxed-denim-jeans_M.glb",
+      "glb_size_kb": 250.3,
+      "vertex_count": 2336,
+      "face_count": 4384,
+      "measurements_cm": {
+        "waist_cm": 89.4,
+        "hips_cm": 104.0,
+        "inseam_cm": 70.0
+      }
+    },
+    "L": {
+      "size": "L",
+      "glb_path": "catalog/garments/relaxed-denim-jeans/relaxed-denim-jeans_L.glb",
+      "glb_size_kb": 250.3,
+      "vertex_count": 2336,
+      "face_count": 4384,
+      "measurements_cm": {
+        "waist_cm": 96.6,
+        "hips_cm": 112.5,
+        "inseam_cm": 70.0
+      }
+    },
+    "XL": {
+      "size": "XL",
+      "glb_path": "catalog/garments/relaxed-denim-jeans/relaxed-denim-jeans_XL.glb",
+      "glb_size_kb": 250.3,
+      "vertex_count": 2336,
+      "face_count": 4384,
+      "measurements_cm": {
+        "waist_cm": 103.8,
+        "hips_cm": 121.0,
+        "inseam_cm": 70.0
+      }
+    }
+  }
+}

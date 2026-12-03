@@ -80,3 +80,28 @@ GET /health
 ```
 
 The model files and GPU host are prerequisites for running real jobs; syntax and web-app tests do not verify CameraHMR inference or model accuracy.
+
+## Body output (what the try-on needs)
+
+`body.json` is the contract with the try-on service. Besides the mesh details it carries:
+
+- `skeleton`: the 22 SMPL-X body joints (`joint_names`, `parents`, `positions_m`) in `body.glb`'s frame (metres, Y up). The 3D try-on cannot dress a body without it.
+- `estimated`: tape-style girths in cm read off the height-scaled mesh with a convex-hull slice: `waist_cm`, `hips_cm`, `chest_cm`, `neck_cm`, `thigh_cm`, `calf_cm`, plus `shoulder_width_cm`, `arm_length_cm` and `inseam_cm`. Size recommendations use these.
+- `warnings`, `runtime_s`, `peak_gpu_memory_mb`.
+
+A worker that returns a body without `skeleton` produces a profile whose try-on page says "Your 3D body comes first".
+
+## Speed and memory settings
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `ML1_WARM_MODELS` | `1` | Load CameraHMR and SMPL-X at start-up so the first job does not wait. `0` loads on first use. |
+| `ML1_KEEP_MODELS` | `1` | Keep both models loaded between jobs. `0` frees them after each job (slower, far less idle memory on a small laptop). |
+| `ML1_TORCH_THREADS` | all cores but two (CPU only) | Threads PyTorch may use, so the machine stays responsive during a build. Ignored on a GPU unless set. |
+| `ML1_DETECTOR_DEVICE` | `cpu` | Person detector device; the deployed worker sets `cuda`. |
+
+## Keeping the deployed worker up to date
+
+The GPU VM's startup script (`worker-startup.sh`) runs the worker from the `avatar-worker:latest` image that CI publishes when `ml1/` changes on `main`. It also installs a systemd timer (`avatar-worker-update.timer`) that, every 5 minutes, pulls `:latest` and, if the image changed and no job is queued or running, re-runs the startup script to restart the worker on it. After a merge to `main` the worker therefore updates itself within about 15 minutes (image build, then the next timer tick). Look at `journalctl -t avatar-worker-update` on the VM to see what it did.
+
+To change the script on an existing VM, update its `startup-script` metadata, then run `sudo google_metadata_script_runner startup` on the VM.

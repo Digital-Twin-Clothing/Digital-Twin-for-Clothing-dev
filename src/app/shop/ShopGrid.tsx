@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import type { ClothingType, Product } from "@/lib/shop";
+import type { ClothingType, Product } from "@/lib/shop-utils";
 
 export function ShopGrid({ products }: { products: Product[] }) {
   const [active, setActive] = useState<ClothingType | "All">("All");
@@ -11,17 +11,23 @@ export function ShopGrid({ products }: { products: Product[] }) {
     () => Array.from(new Set(products.map((p) => p.type))).sort(),
     [products],
   );
-  const visible = active === "All" ? products : products.filter((p) => p.type === active);
+
+  const visible = useMemo(() => {
+    if (active === "All") return products;
+    return products.filter((p) => p.type === active);
+  }, [active, products]);
 
   if (products.length === 0) {
     return <p className="text-mute">Couldn&apos;t load products right now. Please try again later.</p>;
   }
 
+  const tabs: Array<ClothingType | "All"> = ["All", ...types];
+
   return (
     <>
       <div className="mb-10 flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by clothing type">
-          {(["All", ...types] as const).map((t) => (
+          {tabs.map((t) => (
             <button
               key={t}
               onClick={() => setActive(t)}
@@ -42,14 +48,20 @@ export function ShopGrid({ products }: { products: Product[] }) {
         {visible.map((p) => (
           <li key={p.id}>
             <Link href={`/shop/${p.id}`} className="group block cursor-pointer">
-              <div className="aspect-[3/4] overflow-hidden rounded-xl bg-white">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={p.image}
-                  alt={p.title}
-                  loading="lazy"
-                  className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                />
+              <div className="relative aspect-[3/4] overflow-hidden rounded-xl border border-line bg-card">
+                {p.image ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={p.image}
+                    alt={p.title}
+                    loading="lazy"
+                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center text-xs text-mute">
+                    {p.type}
+                  </div>
+                )}
               </div>
               <div className="mt-3 flex items-start justify-between gap-3">
                 <div className="min-w-0">

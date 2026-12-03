@@ -1,0 +1,47 @@
+# ML1 twin worker, CPU-only version (no GPU), for Cloud Run.
+# Same as ml1/Dockerfile but with CPU PyTorch and no CUDA base image. Slower than a GPU
+# (expect several minutes per twin), but needs no GPU quota and costs nothing while idle.
+#
+# Model files are NOT in the image (12 GB, licensed). On Cloud Run they come from a private
+# Cloud Storage bucket mounted at /app/CameraHMR/data (see deploy-cloudrun-cpu.sh).
+# Locally:
+#   docker build -t ml1-twin-cpu -f ml1/Dockerfile.cpu ml1
+#   docker run -p 8000:8000 -v /path/to/CameraHMR/data:/app/CameraHMR/data -e ML1_API_TOKEN=... ml1-twin-cpu
+
+FROM python:3.10-slim-bookworm
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHONUNBUFFERED=1 \
+    PYOPENGL_PLATFORM=egl \
+    ML1_DETECTOR_DEVICE=cpu \
+    ML1_NUM_WORKERS=2
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        git build-essential libgl1 libglib2.0-0 libegl1 libturbojpeg0 \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+# CameraHMR at the exact commit our patch was made against
+RUN git clone https://github.com/pixelite1201/CameraHMR.git \
+    && cd CameraHMR && git checkout 65d11a0640d23c60f55ec82ae54298e9e7e549e0
+
+COPY requirements-ml1.txt cameraHMR_ml1_changes.patch /app/
+RUN pip install --no-cache-dir torch==2.0.0 torchvision==0.15.1 torchaudio==2.0.1 --index-url https://download.pytorch.org/whl/cpu \
+    && pip install --no-cache-dir setuptools==80.9.0 numpy==1.23.5 \
+    && pip install --no-cache-dir --no-build-isolation "git+https://github.com/facebookresearch/detectron2.git@247691a1c292654867deb35cabb27f18d75a1363" \
+    && pip install --no-cache-dir --no-build-isolation chumpy==0.70 \
+    && pip install --no-cache-dir -r /app/requirements-ml1.txt
+
+WORKDIR /app/CameraHMR
+RUN git apply /app/cameraHMR_ml1_changes.patch \
+    # CPU only: load CameraHMR's checkpoints onto the CPU even if they were saved from a GPU.
+    && sed -i 's/torch.load(CAM_MODEL_CKPT)/torch.load(CAM_MODEL_CKPT, map_location="cpu")/' mesh_estimator.py \
+    && sed -i 's/load_from_checkpoint(checkpoint_path, strict=False,/load_from_checkpoint(checkpoint_path, map_location="cpu", strict=False,/' mesh_estimator.py \
+    && grep -q 'torch.load(CAM_MODEL_CKPT, map_location="cpu")' mesh_estimator.py \
+    && grep -q 'map_location="cpu", strict=False' mesh_estimator.py
+COPY create_twin.py fuse_views.py api.py ./
+
+# Job folders live on the container's own disk (one instance, see the deploy script).
+ENV ML1_JOBS_DIR=/tmp/ml1-jobs
+EXPOSE 8000
+CMD ["uvicorn", "api:app", "--host", "0.0.0.0", "--port", "8000"]

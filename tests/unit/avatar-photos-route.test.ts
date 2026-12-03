@@ -3,7 +3,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const authMock = vi.hoisted(() => vi.fn());
-const storageMock = vi.hoisted(() => ({ uploadObject: vi.fn() }));
+const storageMock = vi.hoisted(() => ({ uploadObject: vi.fn(), deleteObject: vi.fn() }));
 const tx = vi.hoisted(() => ({
   run: vi.fn(),
   get: vi.fn(),
@@ -11,13 +11,18 @@ const tx = vi.hoisted(() => ({
   commit: vi.fn(),
   rollback: vi.fn(),
 }));
-const dbMock = vi.hoisted(() => ({ key: vi.fn((p: string[]) => p), transaction: vi.fn() }));
+const dbMock = vi.hoisted(() => ({
+  key: vi.fn((p: string[]) => p),
+  get: vi.fn(),
+  delete: vi.fn(),
+  transaction: vi.fn(),
+}));
 
 vi.mock("@/lib/auth", () => ({ auth: authMock }));
 vi.mock("@/lib/storage", () => storageMock);
 vi.mock("@/lib/db", () => ({ db: dbMock }));
 
-import { POST } from "@/app/api/avatar-photos/route";
+import { DELETE, POST } from "@/app/api/avatar-photos/route";
 
 const BATCH = "123e4567-e89b-12d3-a456-426614174000";
 
@@ -33,9 +38,12 @@ const valid = () => ({ slot: "front", batch: BATCH, heightCm: "175", file: jpg()
 beforeEach(() => {
   authMock.mockReset().mockResolvedValue({ user: { id: "u1" } });
   storageMock.uploadObject.mockReset().mockImplementation(async (p: string) => `gs://bucket/${p}`);
+  storageMock.deleteObject.mockReset().mockResolvedValue(undefined);
   Object.values(tx).forEach((m) => m.mockReset());
   tx.get.mockResolvedValue([undefined]);
   tx.rollback.mockResolvedValue(undefined);
+  dbMock.get.mockReset().mockResolvedValue([undefined]);
+  dbMock.delete.mockReset().mockResolvedValue(undefined);
   dbMock.transaction.mockReturnValue(tx);
 });
 
@@ -93,5 +101,13 @@ describe("POST /api/avatar-photos", () => {
     expect((await POST(upload({ ...valid(), file: new File(["x"], "a.pdf", { type: "application/pdf" }) }))).status).toBe(400);
     const big = new File([new Uint8Array(10 * 1024 * 1024 + 1)], "big.jpg", { type: "image/jpeg" });
     expect((await POST(upload({ ...valid(), file: big }))).status).toBe(400);
+  });
+
+  it("DELETE wipes stored photos and DB record for signed-in user", async () => {
+    dbMock.get.mockResolvedValue([{ photos: { front: "local://f.jpg", back: "local://b.jpg" } }]);
+    const res = await DELETE();
+    expect(res.status).toBe(200);
+    expect(storageMock.deleteObject).toHaveBeenCalledTimes(2);
+    expect(dbMock.delete).toHaveBeenCalledWith(["AvatarPhotos", "u1"]);
   });
 });

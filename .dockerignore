@@ -7,3 +7,6 @@ coverage
 tests
 vitest.config.ts
 *.md
+.env*
+.local-data
+tryon-service/fitted_outputs

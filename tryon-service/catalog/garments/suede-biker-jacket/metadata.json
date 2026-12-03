@@ -1,0 +1,89 @@
+{
+  "garment_id": "suede-biker-jacket",
+  "name": "Suede Biker Jacket",
+  "brand_style": "Reiss Outerwear",
+  "shop_type": "Outerwear",
+  "price": 265.0,
+  "description": "Brushed suede biker jacket with asymmetric zip closure, snap-down lapels, and belted hem.",
+  "category": "top",
+  "rest_pose": "t_pose",
+  "flatten_root_transform": true,
+  "source_license": "MIT (TechAngelX/softwear)",
+  "rig_version": "smplx_v1.2",
+  "skeleton_joints": 22,
+  "fabric_type": "100% Brushed Calf Suede",
+  "fabric_stretch_pct": {
+    "warp": 1.0,
+    "weft": 2.0
+  },
+  "thickness_mm": 2.1,
+  "ease_cm": {
+    "chest": 4.5,
+    "waist": 4.0
+  },
+  "color_hex": "#7D5B46",
+  "sizes": [
+    "S",
+    "M",
+    "L",
+    "XL"
+  ],
+  "variants": {
+    "S": {
+      "size": "S",
+      "size_scale": 0.92,
+      "glb_path": "catalog/garments/suede-biker-jacket/suede-biker-jacket_M.glb",
+      "glb_size_kb": 1558.9,
+      "vertex_count": 14026,
+      "face_count": 16527,
+      "measurements_cm": {
+        "chest_cm": 81.0,
+        "waist_cm": 64.6,
+        "shoulder_cm": 40.5,
+        "body_length_cm": 59.8
+      }
+    },
+    "M": {
+      "size": "M",
+      "size_scale": 1.0,
+      "glb_path": "catalog/garments/suede-biker-jacket/suede-biker-jacket_M.glb",
+      "glb_size_kb": 1558.9,
+      "vertex_count": 14026,
+      "face_count": 16527,
+      "measurements_cm": {
+        "chest_cm": 88.0,
+        "waist_cm": 70.2,
+        "shoulder_cm": 44.0,
+        "body_length_cm": 61.0
+      }
+    },
+    "L": {
+      "size": "L",
+      "size_scale": 1.09,
+      "glb_path": "catalog/garments/suede-biker-jacket/suede-biker-jacket_M.glb",
+      "glb_size_kb": 1558.9,
+      "vertex_count": 14026,
+      "face_count": 16527,
+      "measurements_cm": {
+        "chest_cm": 95.9,
+        "waist_cm": 76.5,
+        "shoulder_cm": 48.0,
+        "body_length_cm": 62.4
+      }
+    },
+    "XL": {
+      "size": "XL",
+      "size_scale": 1.18,
+      "glb_path": "catalog/garments/suede-biker-jacket/suede-biker-jacket_M.glb",
+      "glb_size_kb": 1558.9,
+      "vertex_count": 14026,
+      "face_count": 16527,
+      "measurements_cm": {
+        "chest_cm": 103.8,
+        "waist_cm": 82.8,
+        "shoulder_cm": 51.9,
+        "body_length_cm": 63.7
+      }
+    }
+  }
+}

@@ -6,11 +6,10 @@ import { signOut } from "next-auth/react";
 import { Button } from "@/components/ui/Button";
 import { cx } from "@/lib/motion";
 import { useAuth } from "@/hooks/useAuth";
+import { useCart } from "@/components/providers/CartProvider";
 
 const LINKS = [
   { href: "#how", label: "How it works" },
-  { href: "#fit", label: "Fit" },
-  { href: "#garments", label: "Garments" },
 ];
 
 /** Fixed nav that hides while scrolling down, plus a thin scroll-progress bar. */
@@ -19,6 +18,7 @@ export function Nav() {
   const [progress, setProgress] = useState(0);
   const lastY = useRef(0);
   const { isAuthenticated, user, isLoading } = useAuth();
+  const { count: bagCount, ready: bagReady } = useCart();
 
   useEffect(() => {
     const onScroll = () => {
@@ -56,8 +56,14 @@ export function Nav() {
               {l.label}
             </a>
           ))}
+          <Link href="/try-on" className="nav-link">
+            Try on 3D
+          </Link>
           <Link href="/shop" className="nav-link">
             Shop
+          </Link>
+          <Link href="/cart" className="nav-link">
+            Bag{bagReady && bagCount > 0 ? ` (${bagCount})` : ""}
           </Link>
         </div>
         <div className="flex items-center gap-3">
