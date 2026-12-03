@@ -1,186 +1,255 @@
-"""
-ML1 Twin API: the website sends 4 photos + height_cm, gets back a job id,
-polls the job's status, then downloads body.glb.
-
-Contract (agreed with the web app):
-    POST /twins                    multipart: front, back, left, right (JPEG/PNG/WebP, <= 10 MB each), height_cm (100-250)
-                                   headers:   Authorization: Bearer <token>, Idempotency-Key: <UUID>
-                                   -> 202 {"job_id": <32 lowercase hex>, "status": "queued"}
-    GET  /twins/{job_id}           -> {"job_id", "status": queued|processing|done|failed, "error", "body"?, "mesh_url"?}
-    GET  /twins/{job_id}/body.glb  -> the twin (model/gltf-binary)
-    GET  /health                   -> {"ok": true}   (no token needed)
-
-Run (from the CameraHMR folder, camerahmr environment):
-    set ML1_API_TOKEN=<shared secret>          (Windows; use export on Linux)
-    uvicorn api:app --host 0.0.0.0 --port 8000
-The token is read from the environment only; it is never written to disk or logs.
-"""
+import asyncio
 import hashlib
 import hmac
 import io
 import json
+import logging
 import os
+import re
 import threading
+import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
-from typing import Optional
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import AsyncIterator
 
-from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from PIL import Image
+from PIL import Image, UnidentifiedImageError
+from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
+from fastapi.responses import FileResponse
 
-from create_twin import MAX_HEIGHT_CM, MIN_HEIGHT_CM, VIEWS, create_twin
+from create_twin import TwinInputError, VIEWS, create_twin, warm_models
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-JOBS_DIR = os.environ.get("ML1_JOBS_DIR", os.path.join(HERE, "jobs"))
-IDEMPOTENCY_DIR = os.path.join(JOBS_DIR, "_idempotency")
-MAX_PHOTO_BYTES = 10 * 1024 * 1024  # 10 MB, same limit as the upload page
-FORMATS = {"JPEG": ".jpg", "PNG": ".png", "WEBP": ".webp"}  # decided by the file's content, not its name
+logging.basicConfig(level=logging.INFO)
+LOGGER = logging.getLogger("ml1.api")
+HERE = Path(__file__).resolve().parent
+JOBS_DIR = Path(os.environ.get("ML1_JOBS_DIR", str(HERE / "jobs"))).resolve()
+MAX_PHOTO_BYTES = 10 * 1024 * 1024
+PHOTO_TYPES = {
+    "image/jpeg": ".jpg",
+    "image/png": ".png",
+    "image/webp": ".webp",
+}
 
-app = FastAPI(title="Digital Twin ML1 API")
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=os.environ.get("ML1_ALLOWED_ORIGINS", "*").split(","),
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-# One twin at a time: CameraHMR needs most of a laptop GPU's memory
-executor = ThreadPoolExecutor(max_workers=1)
-lock = threading.Lock()
-bearer = HTTPBearer(auto_error=False)
+executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="avatar")
+jobs_lock = threading.Lock()
+active_jobs: set[str] = set()
+enqueued_at: dict[str, float] = {}
 
 
-def require_token(credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer)):
-    expected = os.environ.get("ML1_API_TOKEN", "")
-    if not expected:
-        # Refuse to run unprotected rather than silently accepting everyone
-        raise HTTPException(status_code=503, detail="ML1_API_TOKEN is not configured on the worker")
-    given = credentials.credentials if credentials and credentials.scheme.lower() == "bearer" else ""
-    if not hmac.compare_digest(given.encode(), expected.encode()):
-        raise HTTPException(status_code=401, detail="invalid or missing bearer token",
-                            headers={"WWW-Authenticate": "Bearer"})
+def _write_json(path: Path, data: dict) -> None:
+    temporary_path = path.with_suffix(path.suffix + ".tmp")
+    with temporary_path.open("w", encoding="utf-8") as file:
+        json.dump(data, file, indent=2)
+    temporary_path.replace(path)
 
 
-def job_path(job_id, *parts):
-    # Only accept ids we generated (32 lowercase hex), so nobody can reach other folders
-    if len(job_id) != 32 or any(c not in "0123456789abcdef" for c in job_id):
-        raise HTTPException(status_code=404, detail="job not found")
-    if not os.path.isdir(os.path.join(JOBS_DIR, job_id)):
-        raise HTTPException(status_code=404, detail="job not found")
-    return os.path.join(JOBS_DIR, job_id, *parts)
+def _write_status(job_dir: Path, status: str, error: str | None = None) -> None:
+    _write_json(job_dir / "status.json", {"status": status, "error": error})
 
 
-def write_status(job_dir, status, error=None):
-    with lock:
-        with open(os.path.join(job_dir, "status.json"), "w") as file:
-            json.dump({"status": status, "error": error}, file)
-
-
-def read_status(job_dir):
-    with lock:
-        with open(os.path.join(job_dir, "status.json"), "r") as file:
-            return json.load(file)
-
-
-def run_job(job_dir):
-    write_status(job_dir, "processing")
+def _run_job(job_dir: Path) -> None:
+    job_id = job_dir.name
+    started = time.perf_counter()
+    with jobs_lock:
+        queued_at = enqueued_at.pop(job_id, None)
+    if queued_at is not None:
+        LOGGER.info(
+            "Avatar job %s queue_wait_ms=%d",
+            job_id,
+            round((started - queued_at) * 1000),
+        )
+    status = "failed"
     try:
+        _write_status(job_dir, "processing")
         result = create_twin(job_dir)
-        write_status(job_dir, result["status"], result.get("error"))
-    except Exception as e:  # create_twin already catches errors; this is a last resort
-        write_status(job_dir, "failed", f"internal error: {type(e).__name__}")
+        _write_status(job_dir, "done")
+        status = "done"
+        for view in VIEWS:
+            for extension in PHOTO_TYPES.values():
+                (job_dir / f"{view}{extension}").unlink(missing_ok=True)
+    except TwinInputError as error:
+        _write_json(job_dir / "body.json", {"status": "failed", "error": str(error)})
+        _write_status(job_dir, "failed", str(error))
+    except Exception:
+        LOGGER.exception("Avatar job %s failed", job_id)
+        message = "Avatar processing failed. Please try again."
+        _write_json(job_dir / "body.json", {"status": "failed", "error": message})
+        _write_status(job_dir, "failed", message)
+    finally:
+        LOGGER.info(
+            "Avatar job %s finished status=%s processing_ms=%d",
+            job_id,
+            status,
+            round((time.perf_counter() - started) * 1000),
+        )
+        with jobs_lock:
+            active_jobs.discard(job_id)
+
+
+def _schedule_job(job_dir: Path) -> None:
+    with jobs_lock:
+        if job_dir.name in active_jobs:
+            return
+        active_jobs.add(job_dir.name)
+        enqueued_at[job_dir.name] = time.perf_counter()
+    executor.submit(_run_job, job_dir)
+
+
+def _authorize(authorization: str | None) -> None:
+    expected = os.environ.get("ML1_API_TOKEN")
+    if not expected:
+        raise HTTPException(status_code=503, detail="Avatar worker authentication is not configured")
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Not authorized")
+    supplied = authorization.removeprefix("Bearer ")
+    if not hmac.compare_digest(supplied, expected):
+        raise HTTPException(status_code=401, detail="Not authorized")
+
+
+def _job_dir(job_id: str) -> Path:
+    if not re.fullmatch(r"[0-9a-f]{32}", job_id):
+        raise HTTPException(status_code=404, detail="Job not found")
+    job_dir = JOBS_DIR / job_id
+    if not job_dir.is_dir():
+        raise HTTPException(status_code=404, detail="Job not found")
+    return job_dir
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    JOBS_DIR.mkdir(parents=True, exist_ok=True)
+    warm_models()
+    for job_dir in JOBS_DIR.iterdir():
+        status_path = job_dir / "status.json"
+        if not job_dir.is_dir() or not status_path.is_file():
+            continue
+        try:
+            status = json.loads(status_path.read_text(encoding="utf-8")).get("status")
+        except (OSError, json.JSONDecodeError):
+            LOGGER.exception("Could not read status for avatar job %s", job_dir.name)
+            continue
+        if status in {"queued", "processing"}:
+            _write_status(job_dir, "queued")
+            _schedule_job(job_dir)
+    yield
+    await asyncio.to_thread(executor.shutdown, wait=True, cancel_futures=False)
+
+
+app = FastAPI(title="Digital Twin Avatar Worker", lifespan=lifespan)
 
 
 @app.get("/health")
-def health():
+def health() -> dict[str, bool]:
     return {"ok": True}
 
 
-@app.post("/twins", status_code=202, dependencies=[Depends(require_token)])
+@app.post("/twins", status_code=202)
 async def create_twin_job(
     front: UploadFile = File(...),
     back: UploadFile = File(...),
     left: UploadFile = File(...),
     right: UploadFile = File(...),
     height_cm: float = Form(...),
-    idempotency_key: str = Header(..., alias="Idempotency-Key"),
-):
+    authorization: str | None = Header(default=None),
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+) -> dict[str, str]:
+    _authorize(authorization)
+    if not idempotency_key:
+        raise HTTPException(status_code=400, detail="Idempotency-Key is required")
     try:
-        key = str(uuid.UUID(idempotency_key))
-    except ValueError:
-        raise HTTPException(status_code=422, detail="Idempotency-Key must be a UUID")
-    if not MIN_HEIGHT_CM <= height_cm <= MAX_HEIGHT_CM:
-        raise HTTPException(status_code=422, detail=f"height_cm must be between {MIN_HEIGHT_CM} and {MAX_HEIGHT_CM}")
+        request_id = uuid.UUID(idempotency_key)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail="Idempotency-Key must be a UUID") from error
+    if not 100 <= height_cm <= 250:
+        raise HTTPException(status_code=422, detail="height_cm must be between 100 and 250")
 
-    # Read and check all 4 photos before creating anything on disk
+    job_id = uuid.uuid5(uuid.NAMESPACE_URL, str(request_id)).hex
+    job_dir = JOBS_DIR / job_id
     uploads = {"front": front, "back": back, "left": left, "right": right}
-    photos, digest = {}, hashlib.sha256(f"{height_cm:.3f}".encode())
+    contents: dict[str, tuple[str, bytes]] = {}
     for view in VIEWS:
-        data = await uploads[view].read(MAX_PHOTO_BYTES + 1)
-        if len(data) > MAX_PHOTO_BYTES:
-            raise HTTPException(status_code=413, detail=f"{view} photo is larger than 10 MB")
-        try:
-            with Image.open(io.BytesIO(data)) as img:
-                fmt = img.format
-                img.verify()
-        except Exception:
-            raise HTTPException(status_code=422, detail=f"{view} photo is not a readable image")
-        if fmt not in FORMATS:
+        upload = uploads[view]
+        extension = PHOTO_TYPES.get(upload.content_type or "")
+        if extension is None:
             raise HTTPException(status_code=422, detail=f"{view} photo must be JPEG, PNG or WebP")
-        photos[view] = (FORMATS[fmt], data)
-        digest.update(view.encode() + data)
-    request_hash = digest.hexdigest()
+        data = await upload.read(MAX_PHOTO_BYTES + 1)
+        if not data:
+            raise HTTPException(status_code=422, detail=f"{view} photo is empty")
+        if len(data) > MAX_PHOTO_BYTES:
+            raise HTTPException(status_code=413, detail=f"{view} photo exceeds 10 MB")
+        # The declared type is not enough: the file itself must be a real JPEG, PNG or WebP image.
+        try:
+            with Image.open(io.BytesIO(data)) as image:
+                image.verify()
+                real_format = image.format
+        except (UnidentifiedImageError, OSError, SyntaxError):
+            raise HTTPException(status_code=422, detail=f"{view} photo must be JPEG, PNG or WebP") from None
+        if real_format not in {"JPEG", "PNG", "WEBP"}:
+            raise HTTPException(status_code=422, detail=f"{view} photo must be JPEG, PNG or WebP")
+        contents[view] = (extension, data)
 
-    with lock:
-        # Same Idempotency-Key again: return the job we already made instead of a duplicate
-        os.makedirs(IDEMPOTENCY_DIR, exist_ok=True)
-        record_path = os.path.join(IDEMPOTENCY_DIR, key + ".json")
-        if os.path.exists(record_path):
-            with open(record_path) as file:
-                record = json.load(file)
-            if record["request_hash"] != request_hash:
-                raise HTTPException(status_code=409, detail="Idempotency-Key was already used for a different request")
-            with open(os.path.join(JOBS_DIR, record["job_id"], "status.json")) as file:
-                status = json.load(file)["status"]
-            return JSONResponse(status_code=202, content={"job_id": record["job_id"], "status": status})
+    # What this request contains: the same Idempotency-Key with other photos or height is a mistake.
+    fingerprint = hashlib.sha256()
+    fingerprint.update(f"{height_cm:.2f}".encode())
+    for view in VIEWS:
+        fingerprint.update(contents[view][1])
+    request_digest = fingerprint.hexdigest()
 
-        job_id = uuid.uuid4().hex
-        job_dir = os.path.join(JOBS_DIR, job_id)
-        os.makedirs(job_dir)
-        for view, (ext, data) in photos.items():
-            with open(os.path.join(job_dir, view + ext), "wb") as file:
-                file.write(data)
-        with open(os.path.join(job_dir, "user_input.json"), "w") as file:
-            json.dump({"height_cm": height_cm}, file)
-        with open(os.path.join(job_dir, "status.json"), "w") as file:
-            json.dump({"status": "queued", "error": None}, file)
-        with open(record_path, "w") as file:
-            json.dump({"job_id": job_id, "request_hash": request_hash}, file)
+    existing_status: str | None = None
+    with jobs_lock:
+        if job_dir.exists():
+            status_path = job_dir / "status.json"
+            if not status_path.is_file():
+                raise HTTPException(status_code=503, detail="Existing avatar job is incomplete")
+            existing_status = json.loads(status_path.read_text(encoding="utf-8")).get("status", "queued")
+            digest_path = job_dir / "request.sha256"
+            if digest_path.is_file() and digest_path.read_text(encoding="utf-8").strip() != request_digest:
+                raise HTTPException(status_code=409, detail="This Idempotency-Key was already used with different photos or height")
+        else:
+            job_dir.mkdir(mode=0o700, parents=True)
+            for view, (extension, data) in contents.items():
+                (job_dir / f"{view}{extension}").write_bytes(data)
+            _write_json(job_dir / "user_input.json", {"height_cm": height_cm})
+            (job_dir / "request.sha256").write_text(request_digest, encoding="utf-8")
+            _write_status(job_dir, "queued")
 
-    executor.submit(run_job, job_dir)
+    if existing_status is not None:
+        if existing_status == "queued":
+            _schedule_job(job_dir)
+        return {"job_id": job_id, "status": existing_status}
+
+    _schedule_job(job_dir)
     return {"job_id": job_id, "status": "queued"}
 
 
-@app.get("/twins/{job_id}", dependencies=[Depends(require_token)])
-def get_twin(job_id: str):
-    job_dir = job_path(job_id)
-    status = read_status(job_dir)
+@app.get("/twins/{job_id}")
+def get_twin_job(
+    job_id: str,
+    authorization: str | None = Header(default=None),
+) -> dict:
+    _authorize(authorization)
+    job_dir = _job_dir(job_id)
+    status_path = job_dir / "status.json"
+    if not status_path.is_file():
+        raise HTTPException(status_code=503, detail="Avatar job status is unavailable")
+    status = json.loads(status_path.read_text(encoding="utf-8"))
     response = {"job_id": job_id, **status}
-    body_path = os.path.join(job_dir, "body.json")
-    if status["status"] in ("done", "failed") and os.path.exists(body_path):
-        with open(body_path) as file:
-            response["body"] = json.load(file)
-    if status["status"] == "done":
+    body_path = job_dir / "body.json"
+    if body_path.is_file():
+        response["body"] = json.loads(body_path.read_text(encoding="utf-8"))
+    if status.get("status") == "done":
         response["mesh_url"] = f"/twins/{job_id}/body.glb"
     return response
 
 
-@app.get("/twins/{job_id}/body.glb", dependencies=[Depends(require_token)])
-def get_twin_mesh(job_id: str):
-    path = job_path(job_id, "body.glb")
-    if read_status(job_path(job_id))["status"] != "done" or not os.path.exists(path):
-        raise HTTPException(status_code=404, detail="mesh not ready")
-    return FileResponse(path, media_type="model/gltf-binary", filename="body.glb")
+@app.get("/twins/{job_id}/body.glb")
+def get_twin_mesh(
+    job_id: str,
+    authorization: str | None = Header(default=None),
+) -> FileResponse:
+    _authorize(authorization)
+    mesh_path = _job_dir(job_id) / "body.glb"
+    if not mesh_path.is_file():
+        raise HTTPException(status_code=404, detail="Avatar mesh is not ready")
+    return FileResponse(mesh_path, media_type="model/gltf-binary", filename="body.glb")

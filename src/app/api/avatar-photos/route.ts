@@ -57,17 +57,29 @@ export async function POST(request: Request) {
     let complete = false;
     try {
       const [existing] = await tx.get(key);
-      const photos: Record<string, string> = existing?.batch === batch ? { ...existing.photos } : {};
+      const sameBatch = existing?.batch === batch;
+      const photos: Record<string, string> = sameBatch ? { ...existing.photos } : {};
       photos[slot] = path;
       complete = SLOTS.every((s) => photos[s]);
       tx.save({
         key,
         data: {
+          ...(sameBatch ? existing : {}),
           batch,
           heightCm, // the 3D model scales the body to this
           photos,
           status: complete ? "uploaded" : "uploading", // the 3D model service picks up "uploaded"
           updatedAt: new Date(),
+          ...(sameBatch
+            ? {}
+            : {
+                twinBatch: null,
+                twinRequestId: null,
+                twinJobId: null,
+                twinStatus: "not_started",
+                twinError: null,
+                avatarGlbPath: null,
+              }),
         },
       });
       await tx.commit();

@@ -36,6 +36,8 @@ def client(tmp_path, monkeypatch):
     stub.MIN_HEIGHT_CM, stub.MAX_HEIGHT_CM = 100, 250
     stub.VIEWS = ["front", "back", "left", "right"]
     stub.create_twin = fake_create_twin
+    stub.TwinInputError = ValueError  # the worker API reports these to the person as they are
+    stub.warm_models = lambda: None  # the real one loads the models at start-up
     monkeypatch.setitem(sys.modules, "create_twin", stub)
     monkeypatch.setenv("ML1_JOBS_DIR", str(tmp_path / "jobs"))
     monkeypatch.setenv("ML1_API_TOKEN", TOKEN)
@@ -54,7 +56,8 @@ def image_bytes(fmt):
 
 def photos(fmt="JPEG", ext="jpg", **override):
     data = image_bytes(fmt)
-    files = {v: (f"{v}.{ext}", data, f"image/{ext}") for v in ("front", "back", "left", "right")}
+    mime = "image/jpeg" if ext in ("jpg", "jpeg") else f"image/{ext}"  # the worker trusts the declared type
+    files = {v: (f"{v}.{ext}", data, mime) for v in ("front", "back", "left", "right")}
     files.update(override)
     return files
 
@@ -139,7 +142,7 @@ def test_idempotency_key(client):
     again = post(client, key=key)
     assert again.status_code == 202 and again.json()["job_id"] == first.json()["job_id"]
     assert post(client, key=key, height="180").status_code == 409
-    assert post(client, key="not-a-uuid").status_code == 422
+    assert post(client, key="not-a-uuid").status_code == 400  # the key must be a UUID
 
 
 def test_unknown_or_malformed_job_id(client):

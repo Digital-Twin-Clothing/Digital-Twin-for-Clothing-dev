@@ -1,4 +1,5 @@
 import json
+import logging
 import math
 import os
 import sys
@@ -18,6 +19,7 @@ from fuse_views import (
     measure_height,
     scale_to_height,
     measure_waist_hips,
+    measure_extra,
 )
 
 # This will be the views that the image names should have
@@ -38,6 +40,63 @@ VIEW_DISAGREEMENT_LIMIT = 1.0
 
 class TwinError(Exception):
     """A problem with the user's input that we can explain to them."""
+
+
+# The worker API (api.py) calls it TwinInputError
+TwinInputError = TwinError
+
+
+LOGGER = logging.getLogger("ml1.create_twin")
+
+
+def limit_cpu_threads():
+    """Leave a few CPU cores free so the website stays responsive while a build runs.
+    ML1_TORCH_THREADS sets the number of threads PyTorch may use (default: all cores but two)."""
+    if torch.cuda.is_available() and not os.environ.get("ML1_TORCH_THREADS"):
+        return
+    wanted = os.environ.get("ML1_TORCH_THREADS")
+    threads = int(wanted) if wanted else max(1, (os.cpu_count() or 4) - 2)
+    torch.set_num_threads(threads)
+    LOGGER.info("PyTorch uses %d CPU threads", threads)
+
+# The CameraHMR model and the SMPL-X model are slow to load, so they are loaded once and kept for
+# the next job. Set ML1_KEEP_MODELS=0 to load them for every job and free them afterwards
+# (slower, but uses much less memory when the worker is idle, for example on a small laptop).
+_models = {}
+
+
+def _keep_models():
+    return os.environ.get("ML1_KEEP_MODELS", "1") != "0"
+
+
+def _get_estimator():
+    if "estimator" in _models:
+        return _models["estimator"]
+    estimator = HumanMeshEstimator(model_type="smplx")
+    if _keep_models():
+        _models["estimator"] = estimator
+    return estimator
+
+
+def _get_smplx_model():
+    if "smplx" in _models:
+        return _models["smplx"]
+    model = smplx.create(SMPLX_MODEL_FOLDER, model_type="smplx", gender="neutral", num_betas=16, ext="npz")
+    if _keep_models():
+        _models["smplx"] = model
+    return model
+
+
+def warm_models():
+    """Load both models now, so the first job does not pay for it."""
+    limit_cpu_threads()
+    started = time.perf_counter()
+    _get_estimator()
+    camera_hmr_ms = round((time.perf_counter() - started) * 1000)
+    started = time.perf_counter()
+    _get_smplx_model()
+    smplx_ms = round((time.perf_counter() - started) * 1000)
+    LOGGER.info("Avatar models warmed camera_hmr_ms=%d smplx_ms=%d", camera_hmr_ms, smplx_ms)
 
 
 def find_photo(job_dir, view):
@@ -119,18 +178,27 @@ def view_warnings(view_betas, fused_betas):
 
 
 def write_body_json(job_dir, body_data):
-    with open(os.path.join(job_dir, "body.json"), "w") as file:
-        json.dump(body_data, file, indent=2)
+    path = os.path.join(job_dir, "body.json")
+    with open(path + ".tmp", "w") as file:
+        json.dump(body_data, file, indent=2, allow_nan=False)
+    os.replace(path + ".tmp", path)
 
 
 def create_twin(job_dir):
+    """Builds body.glb and body.json in job_dir and returns the record. Raises TwinError for a problem
+    the person can fix (missing photo, bad height, no person found); the worker API records the failure."""
+    return _create_twin(job_dir)
+
+
+def create_twin_record(job_dir):
+    """Like create_twin, but never raises: a failure comes back (and is written to body.json) as a record."""
     try:
-        return _create_twin(job_dir)
+        return create_twin(job_dir)
     except TwinError as e:
         # Problems the user can fix (missing photo, bad height, no person found)
         body_data = {"status": "failed", "error": str(e)}
     except Exception as e:
-        # Anything unexpected: still report it instead of crashing the API
+        # Anything unexpected: still report it instead of crashing
         body_data = {"status": "failed", "error": f"internal error: {type(e).__name__}: {e}"}
     write_body_json(job_dir, body_data)
     return body_data
@@ -155,8 +223,12 @@ def _create_twin(job_dir):
 
     # 2. Run CameraHMR on cleaned-up copies of the photos; it writes <view>_body_data.json into job_dir
     prepared_dir = prepare_photos(job_dir)
-    estimator = HumanMeshEstimator(model_type="smplx")
+    started = time.perf_counter()
+    estimator = _get_estimator()
+    LOGGER.info("Avatar job %s CameraHMR model lookup_ms=%d", os.path.basename(job_dir), round((time.perf_counter() - started) * 1000))
+    started = time.perf_counter()
     estimator.run_on_images(prepared_dir, job_dir)
+    LOGGER.info("Avatar job %s CameraHMR inference_ms=%d", os.path.basename(job_dir), round((time.perf_counter() - started) * 1000))
 
     # 3. Load each view's betas (a missing file means CameraHMR found no usable person) and average them
     view_betas = {}
@@ -170,7 +242,7 @@ def _create_twin(job_dir):
     warnings = view_warnings(view_betas, fused_betas)
 
     # 4. Build the SMPL-X body from the fused betas
-    model = smplx.create(SMPLX_MODEL_FOLDER, model_type="smplx", gender="neutral", num_betas=16, ext="npz")
+    model = _get_smplx_model()
     betas_tensor = torch.tensor(fused_betas).reshape(1, len(fused_betas))
     model_output = model(betas=betas_tensor)
     vertices = model_output.vertices
@@ -189,6 +261,10 @@ def _create_twin(job_dir):
     for name, value in (("waist", waist_cm), ("hips", hips_cm)):
         if value is None:
             warnings.append(f"could not measure {name}: no clean torso slice found")
+    extra = measure_extra(mesh, joints)
+    for name, value in extra.items():
+        if value is None:
+            warnings.append(f"could not measure {name.replace('_cm', '').replace('_', ' ')}")
     floor_y = float(mesh.vertices[:, 1].min())
 
     # 7. Save the mesh and the record, and return the record
@@ -205,7 +281,7 @@ def _create_twin(job_dir):
         "body_model": "SMPL-X neutral, 16 betas",
         "height_m": {"value": user_height_m, "type": "user-entered"},
         "height_cm": user_input["height_cm"],
-        "estimated": {"waist_cm": waist_cm, "hips_cm": hips_cm},
+        "estimated": {"waist_cm": waist_cm, "hips_cm": hips_cm, **extra},
         "measurement_method": {
             "waist": "smallest tape (convex-hull) girth between SMPL-X joints spine1 and halfway to spine2",
             "hips": "largest tape (convex-hull) girth between the SMPL-X hip joints and the pelvis joint",
@@ -241,7 +317,7 @@ if __name__ == "__main__":
                                      "(front/back/left/right photos + user_input.json with height_cm).")
     parser.add_argument("job_dir", help="job folder, e.g. jobs/test_job")
     args = parser.parse_args()
-    result = create_twin(args.job_dir)
+    result = create_twin_record(args.job_dir)
     print("Status:", result["status"])
     if result["status"] == "done":
         print("Estimated waist (cm):", result["estimated"]["waist_cm"])

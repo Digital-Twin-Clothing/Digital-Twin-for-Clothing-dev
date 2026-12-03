@@ -150,6 +150,96 @@ def measure_waist_hips(mesh, joints, steps=25):
         "hips_cm": hips[0], "hips_height_m": hips[1],
     }
 
+
+# --- More measurements (chest, neck, thigh, calf, shoulders, arm, inseam) ---
+# Same idea as waist/hips: read them off the height-scaled SMPL-X mesh (T-pose, Y up, meters).
+# Joint numbers: 0 pelvis, 1/2 hips, 4/5 knees, 7/8 ankles, 9 spine3, 12 neck, 15 head,
+# 16/17 shoulders, 18/19 elbows, 20/21 wrists.
+SMPLX_JOINT.update({"spine3": 9, "neck": 12, "head": 15, "left_knee": 4, "right_knee": 5,
+                    "left_ankle": 7, "right_ankle": 8, "left_shoulder": 16, "right_shoulder": 17,
+                    "left_elbow": 18, "right_elbow": 19, "left_wrist": 20, "right_wrist": 21})
+
+
+def _loop_girths(mesh, y):
+    """Tape girth (cm) of every separate loop in the slice at height y, with the loop's centre x."""
+    section = mesh.section(plane_origin=[0, y, 0], plane_normal=[0, 1, 0])
+    if section is None:
+        return []
+    out = []
+    for loop in section.discrete:
+        out.append((_convex_hull_perimeter(loop[:, [0, 2]]) * 100.0, float(loop[:, 0].mean())))
+    return out
+
+
+def measure_extra(mesh, joints, steps=20):
+    """Extra body measurements in cm. A value is None when it could not be measured cleanly."""
+    J = lambda name: joints[SMPLX_JOINT[name]]
+    out = {}
+
+    def single_loop_scan(y_low, y_high):
+        found = []
+        for i in range(steps + 1):
+            y = y_low + (y_high - y_low) * i / steps
+            girth, n = tape_girth(mesh, y)
+            if girth is not None and n == 1:
+                found.append((girth, y))
+        return found
+
+    # Chest: largest torso girth from spine2 up towards spine3, still below the armpits (one loop)
+    y2, y3 = float(J("spine2")[1]), float(J("spine3")[1])
+    scan = single_loop_scan(y2, y2 + 0.6 * (y3 - y2))
+    out["chest_cm"] = max(scan)[0] if scan else None
+
+    # Neck: smallest girth between a quarter and 3/4 of the way from the neck joint to the head joint
+    yn, yh = float(J("neck")[1]), float(J("head")[1])
+    scan = single_loop_scan(yn + 0.25 * (yh - yn), yn + 0.75 * (yh - yn))
+    out["neck_cm"] = min(scan)[0] if scan else None
+
+    # Shoulder width: distance between the two shoulder joints (a joint-to-joint width, not skin to skin)
+    out["shoulder_width_cm"] = float(abs(J("left_shoulder")[0] - J("right_shoulder")[0])) * 100.0
+
+    # Arm length: shoulder -> elbow -> wrist along the bones, averaged over both arms
+    def arm(side):
+        s, e, w = J(side + "_shoulder"), J(side + "_elbow"), J(side + "_wrist")
+        return float(np.linalg.norm(e - s) + np.linalg.norm(w - e)) * 100.0
+    out["arm_length_cm"] = (arm("left") + arm("right")) / 2
+
+    # Crotch height: going down from the pelvis, the first height where the body splits into two legs
+    floor_y = float(mesh.vertices[:, 1].min())
+    y_pelvis = float(J("pelvis")[1])
+    crotch_y = None
+    for i in range(0, 80):
+        y = y_pelvis - i * 0.005
+        _, n = tape_girth(mesh, y)
+        if n >= 2:
+            crotch_y = y
+            break
+    out["inseam_cm"] = (crotch_y - floor_y) * 100.0 if crotch_y is not None else None
+
+    # Thigh: girth of each leg just below the crotch, averaged
+    if crotch_y is not None:
+        legs = sorted(_loop_girths(mesh, crotch_y - 0.06), key=lambda g: g[1])
+        out["thigh_cm"] = sum(g for g, _ in legs[:2]) / 2 if len(legs) >= 2 else None
+    else:
+        out["thigh_cm"] = None
+
+    # Calf: largest leg girth between the ankle and the knee, averaged over both legs
+    calves = []
+    for side in ("left", "right"):
+        k, a = float(J(side + "_knee")[1]), float(J(side + "_ankle")[1])
+        best = 0.0
+        for i in range(steps + 1):
+            y = a + 0.15 * (k - a) + (k - a) * 0.7 * i / steps
+            legs = _loop_girths(mesh, y)
+            if len(legs) >= 2:
+                x_leg = float(J(side + "_ankle")[0])
+                nearest = min(legs, key=lambda g: abs(g[1] - x_leg))
+                best = max(best, nearest[0])
+        calves.append(best or None)
+    out["calf_cm"] = sum(calves) / 2 if all(calves) else None
+    return out
+
+
 if __name__ == "__main__":
     front_betas = load_betas("front_body_data.json")
     left_betas = load_betas("left_body_data.json")
