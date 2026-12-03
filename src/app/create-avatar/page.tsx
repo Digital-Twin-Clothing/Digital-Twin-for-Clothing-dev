@@ -167,6 +167,7 @@ export default function CreateAvatarPage() {
 
   useEffect(() => {
     if (isLoading || !isAuthenticated || success) return;
+    if (new URLSearchParams(window.location.search).get("replace") === "1") return;
 
     let active = true;
     const resumeProcessing = async () => {
@@ -288,6 +289,9 @@ export default function CreateAvatarPage() {
       return;
     }
 
+    if (new URLSearchParams(window.location.search).get("replace") === "1") {
+      window.history.replaceState(window.history.state, "", window.location.pathname);
+    }
     setUploading(false);
     setSuccess(true);
     await startProcessing();

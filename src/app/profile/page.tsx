@@ -57,7 +57,7 @@ export default async function ProfilePage() {
             )}
           </div>
           <Link
-            href="/create-avatar"
+            href={hasPhotos ? "/create-avatar?replace=1" : "/create-avatar"}
             className="rounded-full border border-ink px-5 py-2 text-sm text-ink transition-colors hover:bg-ink hover:text-bg"
           >
             {hasPhotos ? "Replace photos" : "Upload photos"}
