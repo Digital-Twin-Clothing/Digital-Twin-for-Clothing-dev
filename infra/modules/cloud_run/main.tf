@@ -21,6 +21,13 @@ resource "google_storage_bucket_iam_member" "app_photos" {
   member = "serviceAccount:${google_service_account.app.email}"
 }
 
+# The try-on service keeps its avatars and build state in its own private bucket.
+resource "google_storage_bucket_iam_member" "tryon_data" {
+  bucket = var.tryon_bucket
+  role   = "roles/storage.objectAdmin"
+  member = "serviceAccount:${google_service_account.app.email}"
+}
+
 # Note: the Firestore permission (roles/datastore.user) is project-wide, so it is
 # granted in infra/bootstrap, which a project Owner runs. The pipeline account
 # is not allowed to change project-level access.
@@ -133,6 +140,89 @@ resource "google_cloud_run_v2_service" "app" {
           }
         }
       }
+
+      # The photo-to-3D worker (used by the upload flow already live on main).
+      env {
+        name  = "TWIN_WORKER_URL"
+        value = var.twin_worker_url
+      }
+
+      env {
+        name = "TWIN_WORKER_TOKEN"
+        value_source {
+          secret_key_ref {
+            secret  = var.twin_worker_token_secret_id
+            version = "latest"
+          }
+        }
+      }
+
+      # The try-on service runs in the same instance (second container below), so the
+      # web app reaches it on localhost and it is never exposed on its own.
+      env {
+        name  = "TRYON_API_URL"
+        value = "http://127.0.0.1:8000"
+      }
+
+      depends_on = ["tryon"]
+    }
+
+    # The try-on service: builds the person's 3D body through the GPU worker, keeps the
+    # finished avatars, and fits clothes. It shares the instance with the web container.
+    containers {
+      name  = "tryon"
+      image = var.tryon_initial_image
+
+      resources {
+        limits = {
+          cpu    = "1"
+          memory = var.tryon_memory
+        }
+        cpu_idle = true
+      }
+
+      env {
+        name  = "PORT"
+        value = "8000"
+      }
+
+      env {
+        name  = "ML1_API_URL"
+        value = var.twin_worker_url
+      }
+
+      env {
+        name = "ML1_API_TOKEN"
+        value_source {
+          secret_key_ref {
+            secret  = var.twin_worker_token_secret_id
+            version = "latest"
+          }
+        }
+      }
+
+      volume_mounts {
+        name       = "tryon-data"
+        mount_path = "/app/tryon-service/fitted_outputs"
+      }
+
+      startup_probe {
+        tcp_socket {
+          port = 8000
+        }
+        period_seconds    = 2
+        failure_threshold = 30
+      }
+    }
+
+    # Avatars and build state live in the storage bucket, so they survive restarts and are
+    # shared by every instance.
+    volumes {
+      name = "tryon-data"
+      gcs {
+        bucket    = var.tryon_bucket
+        read_only = false
+      }
     }
   }
 
@@ -141,6 +231,7 @@ resource "google_cloud_run_v2_service" "app" {
     # so Terraform does not reset the image or the deploy tool fields.
     ignore_changes = [
       template[0].containers[0].image,
+      template[0].containers[1].image,
       client,
       client_version,
     ]
@@ -149,6 +240,7 @@ resource "google_cloud_run_v2_service" "app" {
   depends_on = [
     google_secret_manager_secret_iam_member.app_reads,
     google_storage_bucket_iam_member.app_photos,
+    google_storage_bucket_iam_member.tryon_data,
   ]
 }
 
