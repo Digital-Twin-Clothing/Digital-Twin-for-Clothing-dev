@@ -39,9 +39,20 @@ index fe01e02..e0f02cd 100644
              self.metadata = MetadataCatalog.get(test_dataset)
          assert self.input_format in ["RGB", "BGR"], self.input_format
 diff --git a/mesh_estimator.py b/mesh_estimator.py
-index d162c7d..aef7de9 100644
+index d162c7d..606fe05 100644
 --- a/mesh_estimator.py
 +++ b/mesh_estimator.py
+@@ -53,10 +53,1 @@ class HumanMeshEstimator:
+-        if self.model_type == 'smpl':
+-            from core.constants import SMPL_MODEL_PATH
+-            self.body_model = smplx.SMPLLayer(model_path=SMPL_MODEL_PATH, num_betas=NUM_BETAS).to(self.device)
+-        elif self.model_type == 'smplx':
+-            from core.constants import SMPLX_MODEL_DIR, NUM_BETAS_SMPLX # In the original file, it is SMPL_MODEL_PATH
+-            self.body_model = smplx.SMPLXLayer(model_path=SMPLX_MODEL_DIR, num_betas=NUM_BETAS_SMPLX).to(self.device)
+-        else:
+-            raise ValueError("model_type must be 'smpl' or 'smplx'")
+-
+         self.normalize_img = Normalize(mean=IMAGE_MEAN, std=IMAGE_STD)
 @@ -79,7 +79,14 @@ class HumanMeshEstimator:
              checkpoint_path = CHECKPOINT_PATH_SMPLX
          else:
@@ -58,7 +69,7 @@ index d162c7d..aef7de9 100644
          model = model.to(self.device)
          model.eval()
          return model
-@@ -154,32 +161,67 @@ class HumanMeshEstimator:
+@@ -154,32 +153,54 @@ class HumanMeshEstimator:
          bbox_scale = (boxes[:, 2:4] - boxes[:, 0:2]) / 200.0 
          bbox_center = (boxes[:, 2:4] + boxes[:, 0:2]) / 2.0
  
@@ -110,12 +121,11 @@ index d162c7d..aef7de9 100644
 +
 +
  
-             output_vertices, output_joints, output_cam_trans = self.get_output_mesh(out_smpl_params, out_cam, batch)
+-            output_vertices, output_joints, output_cam_trans = self.get_output_mesh(out_smpl_params, out_cam, batch)
  
 -            mesh = trimesh.Trimesh(output_vertices[0].cpu().numpy() , self.body_model.faces,
-+            mesh = trimesh.Trimesh(output_vertices[best_index].cpu().numpy() , self.body_model.faces,
-                             process=False)
-             mesh.export(mesh_fname)
+-                            process=False)
+-            mesh.export(mesh_fname)
  
 -            # Render overlay
 -            focal_length = (focal_length_[0], focal_length_[0])
@@ -126,15 +136,6 @@ index d162c7d..aef7de9 100644
 -            # Write overlay
 -            cv2.imwrite(overlay_fname, final_img)
 -            renderer.delete()
-+            # # Render overlay
-+            # focal_length = (focal_length_[0], focal_length_[0])
-+            # pred_vertices_array = (output_vertices + output_cam_trans.unsqueeze(1)).detach().cpu().numpy()
-+            # renderer = Renderer(focal_length=focal_length[0], img_w=img_w, img_h=img_h, faces=self.body_model.faces, same_mesh_color=True)
-+            # front_view = renderer.render_front_view(pred_vertices_array, bg_img_rgb=img_cv2.copy())
-+            # final_img = front_view
-+            # # Write overlay
-+            # cv2.imwrite(overlay_fname, final_img)
-+            # renderer.delete()
  
  
      def run_on_images(self, image_folder, out_folder):

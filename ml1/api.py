@@ -5,6 +5,7 @@ import logging
 import os
 import re
 import threading
+import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
@@ -14,7 +15,7 @@ from typing import AsyncIterator
 from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 
-from create_twin import TwinInputError, VIEWS, create_twin
+from create_twin import TwinInputError, VIEWS, create_twin, warm_models
 
 LOGGER = logging.getLogger("ml1.api")
 HERE = Path(__file__).resolve().parent
@@ -29,6 +30,7 @@ PHOTO_TYPES = {
 executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="avatar")
 jobs_lock = threading.Lock()
 active_jobs: set[str] = set()
+enqueued_at: dict[str, float] = {}
 
 
 def _write_json(path: Path, data: dict) -> None:
@@ -44,10 +46,21 @@ def _write_status(job_dir: Path, status: str, error: str | None = None) -> None:
 
 def _run_job(job_dir: Path) -> None:
     job_id = job_dir.name
+    started = time.perf_counter()
+    with jobs_lock:
+        queued_at = enqueued_at.pop(job_id, None)
+    if queued_at is not None:
+        LOGGER.info(
+            "Avatar job %s queue_wait_ms=%d",
+            job_id,
+            round((started - queued_at) * 1000),
+        )
+    status = "failed"
     try:
         _write_status(job_dir, "processing")
         result = create_twin(job_dir)
         _write_status(job_dir, "done")
+        status = "done"
         for view in VIEWS:
             for extension in PHOTO_TYPES.values():
                 (job_dir / f"{view}{extension}").unlink(missing_ok=True)
@@ -60,6 +73,12 @@ def _run_job(job_dir: Path) -> None:
         _write_json(job_dir / "body.json", {"status": "failed", "error": message})
         _write_status(job_dir, "failed", message)
     finally:
+        LOGGER.info(
+            "Avatar job %s finished status=%s processing_ms=%d",
+            job_id,
+            status,
+            round((time.perf_counter() - started) * 1000),
+        )
         with jobs_lock:
             active_jobs.discard(job_id)
 
@@ -69,6 +88,7 @@ def _schedule_job(job_dir: Path) -> None:
         if job_dir.name in active_jobs:
             return
         active_jobs.add(job_dir.name)
+        enqueued_at[job_dir.name] = time.perf_counter()
     executor.submit(_run_job, job_dir)
 
 
@@ -95,6 +115,7 @@ def _job_dir(job_id: str) -> Path:
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     JOBS_DIR.mkdir(parents=True, exist_ok=True)
+    warm_models()
     for job_dir in JOBS_DIR.iterdir():
         status_path = job_dir / "status.json"
         if not job_dir.is_dir() or not status_path.is_file():
@@ -168,14 +189,13 @@ async def create_twin_job(
                 (job_dir / f"{view}{extension}").write_bytes(data)
             _write_json(job_dir / "user_input.json", {"height_cm": height_cm})
             _write_status(job_dir, "queued")
-            active_jobs.add(job_id)
 
     if existing_status is not None:
         if existing_status == "queued":
             _schedule_job(job_dir)
         return {"job_id": job_id, "status": existing_status}
 
-    executor.submit(_run_job, job_dir)
+    _schedule_job(job_dir)
     return {"job_id": job_id, "status": "queued"}
 
 

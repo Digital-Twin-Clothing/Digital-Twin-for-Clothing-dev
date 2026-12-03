@@ -29,6 +29,10 @@ The worker container build installs a pinned CameraHMR revision and applies `cam
 
 The CameraHMR checkpoint exceeds the V100's available VRAM in full precision. The worker loads it onto CPU, converts it to FP16 before transferring it to CUDA, and uses FP16 autocast for inference. The temporary V100 VM therefore uses a high-memory N1 shape to hold the checkpoint during CPU loading.
 
+At worker startup, the API loads CameraHMR and SMPL-X once before becoming ready. Reusing these models avoids loading them for each avatar; the single-job executor remains intentionally serial to limit GPU memory pressure. CameraHMR writes per-view shape coefficients only—the final fused mesh is built once, so redundant per-view mesh generation and OBJ export are skipped. The app reads the four private photo objects concurrently before submitting the job.
+
+Worker logs include queue wait, model lookup, CameraHMR inference, SMPL-X build/export, and total job processing durations. They include job IDs and timings only, not photos or shape coefficients. Startup health checks now include model-loading time, and real GPU latency should be benchmarked on the deployed worker before claiming a speed-up.
+
 After the `data/` objects and `avatar-worker:latest` image are ready, create the temporary VM from the repository root:
 
 ```sh
