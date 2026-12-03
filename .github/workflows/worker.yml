@@ -1,0 +1,57 @@
+name: Avatar worker (dev)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "ml1/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: avatar-worker-dev
+  cancel-in-progress: false
+
+env:
+  PROJECT_ID: digital-twin-clothing
+  REGION: us-east4
+  IMAGE: us-east4-docker.pkg.dev/digital-twin-clothing/digital-twin-dev/avatar-worker
+  WORKLOAD_IDENTITY_PROVIDER: projects/878155745446/locations/global/workloadIdentityPools/github/providers/github-dev
+  SERVICE_ACCOUNT: github-deployer@digital-twin-clothing.iam.gserviceaccount.com
+
+jobs:
+  build:
+    name: Build and publish GPU worker image
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Sign in to Google Cloud (OIDC)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ env.WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ env.SERVICE_ACCOUNT }}
+
+      - name: Set up gcloud
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Let Docker push to Artifact Registry
+        run: gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
+
+      - name: Build worker image
+        run: |
+          docker build --platform linux/amd64 \
+            -f ml1/Dockerfile \
+            -t "${IMAGE}:${GITHUB_SHA}" \
+            -t "${IMAGE}:latest" \
+            ml1
+
+      - name: Push worker image
+        run: |
+          docker push "${IMAGE}:${GITHUB_SHA}"
+          docker push "${IMAGE}:latest"

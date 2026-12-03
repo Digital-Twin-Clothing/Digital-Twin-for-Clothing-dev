@@ -1,79 +1,78 @@
-# ML1: Body Reconstruction (CameraHMR + SMPL-X)
+# ML1 avatar worker
 
-Owner: Niya Traynham
+The worker turns four user photos into a personalized SMPL-X body. The web app stores the photos in its private bucket, submits a job to this service, and polls until the generated GLB is ready.
 
-This folder holds the ML1 code for the Twin Worker: four photos (front, back, left, right) go in, and one SMPL-X body comes out as OBJ and GLB files, with its shape parameters (betas) saved as JSON.
+## Pipeline
 
-## Status (Sprint 2)
+`create_twin.py` accepts a job directory containing `front`, `back`, `left`, and `right` photos plus `user_input.json` with `height_cm`. It runs CameraHMR, averages the four 16-value shape estimates, scales the SMPL-X mesh to the entered height, and writes `body.glb` and `body.json`.
 
-| Step | Status |
-|---|---|
-| Photo to CameraHMR to 16 SMPL-X betas | Working |
-| Choose the target person (largest bounding box, not detection 0) | Working |
-| One JSON file per photo (`front_body_data.json`, and so on) | Working |
-| Process all four views in one run | Working (overlay renderer disabled; it crashed on Windows) |
-| Saved betas to T-pose body, exported as OBJ and GLB | Working |
-| Average the four views into one set of betas (`fuse_views.py`) | Working |
-| Measure mesh height and scale the body to the user's height | Working (height is hard-coded for now) |
-| Waist and hip measurements, `body.json` | In progress |
-| One command per job folder for the API (`create_twin.py`) | Next |
+The API in `api.py` accepts the photos and height, returns a stable job ID, and exposes job status and the resulting GLB. Set `ML1_API_TOKEN`; all job endpoints require it as a bearer token. Jobs and status files are stored under `ML1_JOBS_DIR` so the worker can resume queued or interrupted jobs after restart.
 
-## Files
+## Licensed model files
 
-| File | What it does |
-|---|---|
-| `cameraHMR_ml1_changes.patch` | Our changes to CameraHMR: person selection, per-image JSON, Windows fixes |
-| `load_body_data.py` | Loads saved betas from JSON, builds the SMPL-X body, exports OBJ and GLB |
-| `fuse_views.py` | Averages the four views' betas, builds one body, scales it to the user's height, exports OBJ and GLB |
+CameraHMR and SMPL-X weights are not included. They are large and subject to their own licenses. Download them using your own authorized account; do not commit them or bake them into the container image. Mount the resulting CameraHMR `data/` directory at `/app/CameraHMR/data` when running the worker.
 
-## Setup
+## Build and run locally
 
-1. Clone CameraHMR next to this repository (not inside it) and follow its own install steps, including downloading the model files from the official sites under your own license:
-   ```
-   git clone https://github.com/pixelite1201/CameraHMR.git
-   ```
-2. Apply our changes from inside the CameraHMR folder:
-   ```
-   git apply ../Digital-Twin-for-Clothing-dev/ml1/cameraHMR_ml1_changes.patch
-   ```
-3. Copy `load_body_data.py` into the CameraHMR folder.
+Use a Linux host with an NVIDIA GPU and compatible NVIDIA Container Toolkit:
 
-## Model files (not in GitHub)
-
-CameraHMR needs about 12 GB of model files in its `data/` folder. They are not in this repository: GitHub refuses files over 100 MB, and the SMPL-X and CameraHMR licenses do not allow us to redistribute them. Each person downloads them under their own free account:
-
-1. Register at https://camerahmr.is.tue.mpg.de/ and https://smpl-x.is.tue.mpg.de/
-2. From the CameraHMR folder, run `bash scripts/fetch_demo_data.sh` and `bash scripts/fetch_demo_data_bedlam2.sh` (Git Bash on Windows; we use the BEDLAM2 checkpoint `bedlam_v1_v2.ckpt`) and sign in when asked.
-3. The BEDLAM2 script also downloads `data/models/smplx_lockedhead_20230207.zip`. Unzip it so this file exists:
-   `data/models/smplx_neutral_head/models_lockedhead/smplx/SMPLX_NEUTRAL.npz`
-
-Expected layout:
-
-```
-data/
-  smpl_mean_params.npz
-  pretrained-models/  (CameraHMR checkpoints and the Detectron2 model, about 11 GB)
-  models/smplx_neutral_head/models_lockedhead/smplx/SMPLX_NEUTRAL.npz
+```sh
+docker build -f ml1/Dockerfile -t avatar-worker:local ml1
+docker run --rm --gpus all -p 8000:8000 \
+  -e ML1_API_TOKEN='replace-with-a-random-token' \
+  -v "$HOME/CameraHMR/data:/app/CameraHMR/data:ro" \
+  -v avatar-jobs:/var/lib/twin/jobs \
+  avatar-worker:local
 ```
 
-## Run
+The worker container build installs a pinned CameraHMR revision and applies `cameraHMR_ml1_changes.patch`. For a temporary private Tesla V100 worker in `us-central1-a`, use the CUDA 12.9 / NVIDIA 580 Deep Learning VM image and `worker-startup.sh`. The private worker subnet needs Cloud NAT for outbound package and container downloads; the startup script forces IPv4 because the subnet has no IPv6 route. The script installs the proprietary NVIDIA 580 server driver when needed, downloads licensed model files from the private staging bucket to the VM boot disk, runs a PyTorch CUDA smoke test inside a fresh GPU-enabled container, checks `/health`, and schedules an automatic shutdown after 90 minutes. CameraHMR model initialization and a full four-photo avatar generation have both been validated on the V100.
 
-Put four photos named `front`, `back`, `left` and `right` in one folder, then:
+The CameraHMR checkpoint exceeds the V100's available VRAM in full precision. The worker loads it onto CPU, converts it to FP16 before transferring it to CUDA, and uses FP16 autocast for inference. The temporary V100 VM therefore uses a high-memory N1 shape to hold the checkpoint during CPU loading.
 
+After the `data/` objects and `avatar-worker:latest` image are ready, create the temporary VM from the repository root:
+
+```sh
+gcloud compute instances create avatar-worker-v100-dev \
+  --project=digital-twin-clothing \
+  --zone=us-central1-a \
+  --machine-type=n1-highmem-8 \
+  --accelerator=type=nvidia-tesla-v100,count=1 \
+  --maintenance-policy=TERMINATE \
+  --image=common-cu129-ubuntu-2204-nvidia-580-v20261125 \
+  --image-project=deeplearning-platform-release \
+  --boot-disk-size=100GB \
+  --boot-disk-type=pd-balanced \
+  --network=digital-twin-dev-vpc \
+  --subnet=digital-twin-worker-us-central1 \
+  --no-address \
+  --service-account=avatar-worker-dev@digital-twin-clothing.iam.gserviceaccount.com \
+  --scopes=cloud-platform \
+  --tags=avatar-worker \
+  --metadata-from-file=startup-script=ml1/worker-startup.sh
 ```
-python demo.py --image_folder my_views --output_folder output_my_views --model_type smplx
-python load_body_data.py
+
+The dev setup expects the `avatar-worker-dev` service account to have read access to the staging bucket and Artifact Registry, plus access to `avatar-worker-token-dev` in Secret Manager. The Cloud Run service account needs access to the same token secret. Allow TCP port 8000 only from `digital-twin-dev-subnet`, and set `TWIN_WORKER_URL` to the worker's private IP and `TWIN_WORKER_TOKEN` from that secret. Do not assign a public IP or expose the worker API to the internet.
+
+For administration, use IAP for SSH. Delete the temporary GPU VM after testing; the startup-script timeout is a fallback, not a substitute for cleanup.
+
+The `Avatar worker (dev)` workflow builds and publishes the image after changes to `ml1/`. Publish it before creating the worker VM. The VM pulls the `latest` tag at startup and stages model objects from `gs://digital-twin-clothing-dev-ml-assets/data/` under `/var/lib/avatar-models/data`. No GCP resources are created by the workflow itself.
+
+## API contract
+
+```text
+POST /twins
+  multipart: front, back, left, right, height_cm
+  header: Idempotency-Key: <UUID>
+  -> 202 {"job_id": "<32 hex chars>", "status": "queued"}
+
+GET /twins/{job_id}
+  -> {"job_id": "...", "status": "queued|processing|done|failed", ...}
+
+GET /twins/{job_id}/body.glb
+  -> model/gltf-binary when the job is done
+
+GET /health
+  -> {"ok": true}
 ```
 
-The first command writes one `<view>_body_data.json` per photo and one posed OBJ per photo. The second rebuilds a body from saved betas and writes `saved_betas_body.obj` and `saved_betas_body.glb`, which the browser viewer can load.
-
-## Windows changes in the patch
-
-- Detectron2 runs on the CPU (the 8 GB laptop GPU ran out of memory).
-- The forced EGL setting is commented out in both renderer files.
-- DataLoader `num_workers=0` (more workers exhausted the paging file).
-- The overlay renderer is commented out: it crashed the process after the first image, so only one photo was ever processed.
-
-## Not in this repository
-
-Model files (`.ckpt`, `.pkl`, `.npz`) are licensed and too large for GitHub. Photos of people and the body data made from them stay on the local machine. Test only with consented photos or synthetic data.
+The model files and GPU host are prerequisites for running real jobs; syntax and web-app tests do not verify CameraHMR inference or model accuracy.

@@ -42,7 +42,23 @@ diff --git a/mesh_estimator.py b/mesh_estimator.py
 index d162c7d..aef7de9 100644
 --- a/mesh_estimator.py
 +++ b/mesh_estimator.py
-@@ -154,32 +154,78 @@ class HumanMeshEstimator:
+@@ -79,7 +79,14 @@ class HumanMeshEstimator:
+             checkpoint_path = CHECKPOINT_PATH_SMPLX
+         else:
+             raise ValueError("model_type must be 'smpl' or 'smplx'")
+-        model = CameraHMR.load_from_checkpoint(checkpoint_path, strict=False, model_type=self.model_type)
++        model = CameraHMR.load_from_checkpoint(
++            checkpoint_path,
++            strict=False,
++            model_type=self.model_type,
++            map_location="cpu",
++        )
++        if self.device.type == "cuda":
++            model = model.half()
+         model = model.to(self.device)
+         model.eval()
+         return model
+@@ -154,32 +161,67 @@ class HumanMeshEstimator:
          bbox_scale = (boxes[:, 2:4] - boxes[:, 0:2]) / 200.0 
          bbox_center = (boxes[:, 2:4] + boxes[:, 0:2]) / 2.0
  
@@ -70,22 +86,16 @@ index d162c7d..aef7de9 100644
              batch = recursive_to(batch, self.device)
              img_h, img_w = batch['img_size'][0]
              with torch.no_grad():
-                 out_smpl_params, out_cam, focal_length_ = self.model(batch)
-+                # Print the keys of the output SMPL parameters for debugging purposes
-+                for key in out_smpl_params:
-+                    print(key)
-+                print(out_smpl_params["betas"].shape)
-+
+-                out_smpl_params, out_cam, focal_length_ = self.model(batch)
++                if self.device.type == "cuda":
++                    with torch.autocast(device_type="cuda", dtype=torch.float16):
++                        out_smpl_params, out_cam, focal_length_ = self.model(batch)
++                else:
++                    out_smpl_params, out_cam, focal_length_ = self.model(batch)
 +                betas_out_smpl_params = out_smpl_params["betas"]
 +                person_betas = betas_out_smpl_params[best_index]
 +
-+                beta_list = [] #create a list to store the betas
-+
-+                for i in range(len(person_betas)): 
-+                    print("beta index:", i, "beta:", person_betas[i])
-+                    beta_list.append(person_betas[i].item())
-+                
-+                print(type(beta_list[0])) # Check the type of the first beta value
++                beta_list = [value.item() for value in person_betas]
 +
 +                # Create a dictionary to store the body data including the beta list
 +                body_data = {
@@ -94,13 +104,9 @@ index d162c7d..aef7de9 100644
 +                    "Beta_list": beta_list
 +                }
 +
-+                with open(f"{fname}_body_data.json", "w") as file:
++                body_data_path = os.path.join(output_img_folder, f"{fname}_body_data.json")
++                with open(body_data_path, "w", encoding="utf-8") as file:
 +                    json.dump(body_data, file)
-+
-+                with open(f"{fname}_body_data.json", "r") as file:
-+                    loaded_body_data = json.load(file)
-+                    #adding a line that prints only the beta list from your data dictionary
-+                    print("Beta list:", loaded_body_data["Beta_list"])
 +
 +
  

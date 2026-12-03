@@ -1,12 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/hooks/useAuth";
 import { MAX_HEIGHT_CM, MIN_HEIGHT_CM, toCm } from "@/lib/height";
+import { AvatarModel } from "@/components/avatar/AvatarModel";
 
 type PhotoSlot = "front" | "back" | "left" | "right";
+type AvatarStatus = "not_started" | "submitting" | "queued" | "processing" | "ready" | "failed";
 
 interface UploadedPhotos {
   front: File | null;
@@ -50,6 +52,10 @@ export default function CreateAvatarPage() {
   const [heightIn, setHeightIn] = useState("");
   const [uploading, setUploading] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [avatarStatus, setAvatarStatus] = useState<AvatarStatus>("not_started");
+  const [avatarError, setAvatarError] = useState<string | null>(null);
+  const [resumeError, setResumeError] = useState<string | null>(null);
+  const [avatarModelUrl, setAvatarModelUrl] = useState("/api/avatar/model");
 
   // Redirect to login if not authenticated
   if (!isLoading && !isAuthenticated) {
@@ -95,6 +101,90 @@ export default function CreateAvatarPage() {
       : toCm({ unit: "ftin", ft: heightFt, inch: heightIn });
   const readyToSubmit = allPhotosUploaded && heightCm !== null;
 
+  const startProcessing = useCallback(async () => {
+    setAvatarStatus("submitting");
+    setAvatarError(null);
+    try {
+      const response = await fetch("/api/avatar-photos/process", { method: "POST" });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || "Could not start avatar processing");
+      }
+      setAvatarStatus(data.status === "ready" ? "ready" : "queued");
+    } catch (error) {
+      setAvatarStatus("failed");
+      setAvatarError(error instanceof Error ? error.message : "Could not start avatar processing");
+    }
+  }, []);
+
+  useEffect(() => {
+    if (isLoading || !isAuthenticated || success) return;
+
+    let active = true;
+    const resumeProcessing = async () => {
+      try {
+        const response = await fetch("/api/avatar-photos/status", { cache: "no-store" });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Could not check avatar status");
+        if (!active) return;
+
+        setResumeError(null);
+        if (data.status === "uploaded") {
+          setSuccess(true);
+          await startProcessing();
+        } else if (["submitting", "queued", "processing", "ready", "failed"].includes(data.status)) {
+          setSuccess(true);
+          setAvatarStatus(data.status);
+          setAvatarError(data.status === "failed" ? data.error || "Avatar processing failed" : null);
+          if (typeof data.modelUrl === "string") setAvatarModelUrl(data.modelUrl);
+        }
+      } catch (error) {
+        if (!active) return;
+        console.error("Could not resume avatar processing:", error);
+        setResumeError("Could not check existing avatar status. Refresh to retry, or continue with a new upload.");
+      }
+    };
+
+    void resumeProcessing();
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated, isLoading, startProcessing, success]);
+
+  useEffect(() => {
+    if (!success || avatarStatus === "ready" || avatarStatus === "failed" || avatarStatus === "not_started") return;
+
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    const poll = async () => {
+      try {
+        const response = await fetch("/api/avatar-photos/status", { cache: "no-store" });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Could not check avatar status");
+        if (!["submitting", "queued", "processing", "ready", "failed"].includes(data.status)) {
+          throw new Error("Avatar status response was invalid");
+        }
+        if (!active) return;
+        setAvatarStatus(data.status);
+        setAvatarError(data.status === "failed" ? data.error || "Avatar processing failed" : null);
+        if (typeof data.modelUrl === "string") setAvatarModelUrl(data.modelUrl);
+        if (data.status !== "ready" && data.status !== "failed") {
+          timer = setTimeout(poll, 3000);
+        }
+      } catch {
+        if (!active) return;
+        setAvatarError("Unable to check progress. Retrying…");
+        timer = setTimeout(poll, 5000);
+      }
+    };
+
+    void poll();
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [success, avatarStatus]);
+
   const handleSubmit = async () => {
     if (!allPhotosUploaded) {
       alert("Please upload all 4 photos");
@@ -132,61 +222,56 @@ export default function CreateAvatarPage() {
 
     setUploading(false);
     setSuccess(true);
+    await startProcessing();
   };
 
   if (success) {
     return (
       <div className="min-h-screen bg-bg flex items-center justify-center px-4">
-        <div className="max-w-md w-full text-center">
+        <div className="max-w-3xl w-full text-center">
           <div className="mb-8">
             <div className="w-20 h-20 bg-ink rounded-full mx-auto flex items-center justify-center mb-6">
-              <svg
-                className="w-10 h-10 text-bg"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M5 13l4 4L19 7"
-                />
-              </svg>
+              {avatarStatus === "ready" ? (
+                <svg className="w-10 h-10 text-bg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                </svg>
+              ) : (
+                <span className="h-8 w-8 animate-spin rounded-full border-2 border-bg border-t-transparent" aria-hidden="true" />
+              )}
             </div>
             <h1 className="text-3xl font-serif text-ink mb-3">
-              Photos uploaded successfully!
+              {avatarStatus === "ready" ? "Your 3D avatar is ready!" : "Photos uploaded successfully!"}
             </h1>
-            <p className="text-mute">
-              Your digital twin is being created. This may take a few moments.
+            <p className="text-mute" role="status" aria-live="polite">
+              {avatarStatus === "ready"
+                ? "Your avatar was generated from your photos and height."
+                : avatarStatus === "failed"
+                  ? avatarError
+                  : avatarStatus === "submitting" || avatarStatus === "queued"
+                    ? "Your photos are queued for avatar generation."
+                    : "Your 3D avatar is being created. This may take a few moments."}
             </p>
           </div>
 
-          <div className="bg-card border border-line rounded-2xl p-8">
-            <h2 className="text-lg font-serif text-ink mb-4">Next Steps</h2>
-            <div className="space-y-3 text-left text-sm text-mute">
-              <div className="flex gap-3">
-                <span className="text-ink font-mono">1.</span>
-                <span>We'll process your photos to create your 3D avatar</span>
-              </div>
-              <div className="flex gap-3">
-                <span className="text-ink font-mono">2.</span>
-                <span>You'll receive an email when your avatar is ready</span>
-              </div>
-              <div className="flex gap-3">
-                <span className="text-ink font-mono">3.</span>
-                <span>Start trying on garments with accurate fit predictions</span>
-              </div>
+          {avatarStatus === "ready" ? (
+            <AvatarModel src={avatarModelUrl} />
+          ) : avatarStatus === "failed" ? (
+            <button type="button" onClick={() => void startProcessing()} className="btn btn-primary">
+              Retry avatar processing
+            </button>
+          ) : (
+            <div className="rounded-2xl border border-line bg-card p-8 text-mute">
+              Status: {avatarStatus === "submitting" ? "submitting job" : avatarStatus}
             </div>
-          </div>
+          )}
 
           <div className="mt-8 space-y-3">
             <Link
-              href="/dashboard"
+              href="/profile"
               className="btn btn-primary w-full flex justify-center items-center"
             >
-              <span className="lbl" data-t="Go to Dashboard">
-                <span>Go to Dashboard</span>
+              <span className="lbl" data-t="Go to Profile">
+                <span>Go to Profile</span>
               </span>
             </Link>
             <Link href="/" className="block text-sm text-mute hover:text-ink transition-colors">
@@ -214,6 +299,11 @@ export default function CreateAvatarPage() {
             Upload 4 photos to create your digital twin. Make sure you're wearing fitted
             clothing and standing in good lighting.
           </p>
+          {resumeError && (
+            <p className="mt-4 text-sm text-red-700" role="alert">
+              {resumeError}
+            </p>
+          )}
         </div>
 
         {/* Height: the 3D model scales your avatar to this */}

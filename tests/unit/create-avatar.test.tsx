@@ -3,7 +3,7 @@
 // Test doubles: authStateStub replaces useAuth(), routerPushSpy replaces useRouter().push,
 // alertSpy replaces window.alert, next/link is a plain <a>. FileReader is the real jsdom one.
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, cleanup } from "@testing-library/react";
+import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
 import React from "react";
 
 const authStateStub = vi.hoisted(() => ({ isAuthenticated: true, isLoading: false }));
@@ -112,12 +112,38 @@ describe("CreateAvatarPage", () => {
     expect(await screen.findByText("Photos uploaded successfully!", {}, { timeout: 4000 })).toBeTruthy();
     expect(alertSpy).not.toHaveBeenCalled();
 
-    // one request per photo, all sharing one batch id
-    expect(fetchSpy).toHaveBeenCalledTimes(4);
-    const bodies = fetchSpy.mock.calls.map((c: any[]) => c[1].body as FormData);
+    // one request per photo, followed by one request to start model generation
+    const uploadCalls = fetchSpy.mock.calls.filter((c: any[]) => c[0] === "/api/avatar-photos");
+    expect(uploadCalls).toHaveLength(4);
+    expect(fetchSpy).toHaveBeenCalledWith("/api/avatar-photos/process", { method: "POST" });
+    const bodies = uploadCalls.map((c: any[]) => c[1].body as FormData);
     expect(bodies.map((b) => b.get("slot")).sort()).toEqual(["back", "front", "left", "right"]);
     expect(new Set(bodies.map((b) => b.get("batch"))).size).toBe(1);
     expect(bodies.every((b) => b.get("heightCm") === "175")).toBe(true);
+  });
+
+  it("resumes processing for photos uploaded before the page was refreshed", async () => {
+    let initialStatus = true;
+    fetchSpy.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === "/api/avatar-photos/status" && initialStatus) {
+        initialStatus = false;
+        return { ok: true, json: async () => ({ status: "uploaded" }) };
+      }
+      if (url === "/api/avatar-photos/process" && init?.method === "POST") {
+        return { ok: true, json: async () => ({ status: "queued" }) };
+      }
+      if (url === "/api/avatar-photos/status") {
+        return { ok: true, json: async () => ({ status: "queued" }) };
+      }
+      return { ok: true, json: async () => ({}) };
+    });
+
+    render(<CreateAvatarPage />);
+
+    expect(await screen.findByText("Photos uploaded successfully!")).toBeTruthy();
+    await waitFor(() => {
+      expect(fetchSpy).toHaveBeenCalledWith("/api/avatar-photos/process", { method: "POST" });
+    });
   });
 
   it("S2-HT-01 height in feet and inches is converted to centimetres", async () => {
@@ -131,7 +157,8 @@ describe("CreateAvatarPage", () => {
     fireEvent.change(screen.getByLabelText("Height, inches"), { target: { value: "9" } });
     fireEvent.click(createButton());
     await screen.findByText("Photos uploaded successfully!", {}, { timeout: 4000 });
-    expect((fetchSpy.mock.calls[0][1].body as FormData).get("heightCm")).toBe("175.3");
+    const uploadCall = fetchSpy.mock.calls.find((call: any[]) => call[0] === "/api/avatar-photos");
+    expect((uploadCall?.[1].body as FormData).get("heightCm")).toBe("175.3");
   });
 
   it("S2-HT-02 an impossible height keeps the button disabled", async () => {
@@ -150,7 +177,12 @@ describe("CreateAvatarPage", () => {
   });
 
   it("S1-UT-12 (d) server rejects a photo: the error is shown and success is not", async () => {
-    fetchSpy.mockResolvedValue({ ok: false, json: async () => ({ error: "front: image must be under 10MB" }) });
+    fetchSpy.mockImplementation(async (url: string) => {
+      if (url === "/api/avatar-photos/status") {
+        return { ok: true, json: async () => ({ status: "not_started" }) };
+      }
+      return { ok: false, json: async () => ({ error: "front: image must be under 10MB" }) };
+    });
     const { container } = render(<CreateAvatarPage />);
     for (const [i, name] of ["Front View", "Back View", "Left Side", "Right Side"].entries()) {
       fireEvent.change(slotInputs(container)[0], { target: { files: [photo(`p${i}.jpg`)] } });
@@ -160,6 +192,7 @@ describe("CreateAvatarPage", () => {
     fireEvent.click(createButton());
     await vi.waitFor(() => expect(alertSpy).toHaveBeenCalledWith("front: image must be under 10MB"));
     expect(screen.queryByText("Photos uploaded successfully!")).toBeNull();
-    expect(fetchSpy).toHaveBeenCalledTimes(1); // stops at the first failure
+    expect(fetchSpy.mock.calls.filter((call: any[]) => call[0] === "/api/avatar-photos")).toHaveLength(1);
+    expect(fetchSpy).not.toHaveBeenCalledWith("/api/avatar-photos/process", { method: "POST" });
   });
 });
