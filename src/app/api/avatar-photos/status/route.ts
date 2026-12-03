@@ -33,8 +33,10 @@ export async function GET() {
     const [record] = await db.get(key);
     const jobId: unknown = record?.twinJobId;
     if (typeof jobId !== "string") {
+      const savedStatus = typeof record?.twinStatus === "string" ? record.twinStatus : undefined;
+      const status = savedStatus === "not_started" && record?.status === "uploaded" ? "uploaded" : savedStatus ?? "not_started";
       return NextResponse.json({
-        status: typeof record?.twinStatus === "string" ? record.twinStatus : "not_started",
+        status,
       });
     }
 

@@ -87,6 +87,15 @@ describe("avatar worker API routes", () => {
     expect(mocks.worker.submitTwinJob).toHaveBeenCalledTimes(1);
   });
 
+  it("reports a completed upload that has not been submitted to the worker yet", async () => {
+    mocks.state.record = { status: "uploaded", twinStatus: "not_started", batch: "batch-1" };
+
+    const response = await getAvatarStatus();
+
+    expect(await response.json()).toEqual({ status: "uploaded" });
+    expect(mocks.worker.getTwinJob).not.toHaveBeenCalled();
+  });
+
   it("stores the generated GLB privately when the worker reports completion", async () => {
     mocks.state.record = {
       status: "uploaded",

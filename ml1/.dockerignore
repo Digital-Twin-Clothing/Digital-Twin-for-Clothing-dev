@@ -1,0 +1,7 @@
+data/
+jobs/
+__pycache__/
+*.py[cod]
+*_body_data.json
+body.glb
+body.json

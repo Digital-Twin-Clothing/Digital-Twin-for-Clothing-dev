@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/hooks/useAuth";
@@ -54,6 +54,7 @@ export default function CreateAvatarPage() {
   const [success, setSuccess] = useState(false);
   const [avatarStatus, setAvatarStatus] = useState<AvatarStatus>("not_started");
   const [avatarError, setAvatarError] = useState<string | null>(null);
+  const [resumeError, setResumeError] = useState<string | null>(null);
   const [avatarModelUrl, setAvatarModelUrl] = useState("/api/avatar/model");
 
   // Redirect to login if not authenticated
@@ -100,7 +101,7 @@ export default function CreateAvatarPage() {
       : toCm({ unit: "ftin", ft: heightFt, inch: heightIn });
   const readyToSubmit = allPhotosUploaded && heightCm !== null;
 
-  const startProcessing = async () => {
+  const startProcessing = useCallback(async () => {
     setAvatarStatus("submitting");
     setAvatarError(null);
     try {
@@ -114,7 +115,41 @@ export default function CreateAvatarPage() {
       setAvatarStatus("failed");
       setAvatarError(error instanceof Error ? error.message : "Could not start avatar processing");
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    if (isLoading || !isAuthenticated || success) return;
+
+    let active = true;
+    const resumeProcessing = async () => {
+      try {
+        const response = await fetch("/api/avatar-photos/status", { cache: "no-store" });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Could not check avatar status");
+        if (!active) return;
+
+        setResumeError(null);
+        if (data.status === "uploaded") {
+          setSuccess(true);
+          await startProcessing();
+        } else if (["submitting", "queued", "processing", "ready", "failed"].includes(data.status)) {
+          setSuccess(true);
+          setAvatarStatus(data.status);
+          setAvatarError(data.status === "failed" ? data.error || "Avatar processing failed" : null);
+          if (typeof data.modelUrl === "string") setAvatarModelUrl(data.modelUrl);
+        }
+      } catch (error) {
+        if (!active) return;
+        console.error("Could not resume avatar processing:", error);
+        setResumeError("Could not check existing avatar status. Refresh to retry, or continue with a new upload.");
+      }
+    };
+
+    void resumeProcessing();
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated, isLoading, startProcessing, success]);
 
   useEffect(() => {
     if (!success || avatarStatus === "ready" || avatarStatus === "failed" || avatarStatus === "not_started") return;
@@ -126,7 +161,7 @@ export default function CreateAvatarPage() {
         const response = await fetch("/api/avatar-photos/status", { cache: "no-store" });
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "Could not check avatar status");
-        if (!["queued", "processing", "ready", "failed"].includes(data.status)) {
+        if (!["submitting", "queued", "processing", "ready", "failed"].includes(data.status)) {
           throw new Error("Avatar status response was invalid");
         }
         if (!active) return;
@@ -264,6 +299,11 @@ export default function CreateAvatarPage() {
             Upload 4 photos to create your digital twin. Make sure you're wearing fitted
             clothing and standing in good lighting.
           </p>
+          {resumeError && (
+            <p className="mt-4 text-sm text-red-700" role="alert">
+              {resumeError}
+            </p>
+          )}
         </div>
 
         {/* Height: the 3D model scales your avatar to this */}
