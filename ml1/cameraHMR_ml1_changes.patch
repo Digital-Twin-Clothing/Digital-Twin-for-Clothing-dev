@@ -25,19 +25,53 @@ index f0e8a14..02e04ce 100644
  class Renderer(object):
  
 diff --git a/core/utils/utils_detectron2.py b/core/utils/utils_detectron2.py
-index fe01e02..e0f02cd 100644
+index fe01e02..ef49463 100644
 --- a/core/utils/utils_detectron2.py
 +++ b/core/utils/utils_detectron2.py
-@@ -67,7 +67,8 @@ class DefaultPredictor_Lazy:
+@@ -1,6 +1,9 @@
++import logging
++import os
++import time
+ import detectron2.data.transforms as T
+ import torch
+ from detectron2.checkpoint import DetectionCheckpointer
+ from detectron2.config import CfgNode, instantiate
+ from detectron2.data import MetadataCatalog
+ from omegaconf import OmegaConf
+@@ -67,7 +70,13 @@ class DefaultPredictor_Lazy:
              self.aug = mapper.augmentations
              self.input_format = mapper.image_format
  
 -        self.model.eval().cuda()
-+        # Move the model to CPU and set it to evaluation mode
-+        self.model.eval().cpu()
++        detector_device = os.environ.get("ML1_DETECTOR_DEVICE", "cpu").lower()
++        if detector_device not in {"cpu", "cuda"}:
++            raise ValueError("ML1_DETECTOR_DEVICE must be 'cpu' or 'cuda'")
++        if detector_device == "cuda" and not torch.cuda.is_available():
++            raise RuntimeError("ML1_DETECTOR_DEVICE=cuda but CUDA is unavailable")
++        self.detector_device = torch.device(detector_device)
++        self.model.eval().to(self.detector_device)
          if test_dataset:
              self.metadata = MetadataCatalog.get(test_dataset)
          assert self.input_format in ["RGB", "BGR"], self.input_format
+@@ -84,10 +93,18 @@ class DefaultPredictor_Lazy:
+         """
++        started = time.perf_counter()
+         with torch.no_grad():
+             if self.input_format == "RGB":
+                 original_image = original_image[:, :, ::-1]
+             height, width = original_image.shape[:2]
+             image = self.aug(T.AugInput(original_image)).apply_image(original_image)
+             image = torch.as_tensor(image.astype("float32").transpose(2, 0, 1))
+             inputs = {"image": image, "height": height, "width": width}
+             predictions = self.model([inputs])[0]
++            if self.detector_device.type == "cuda":
++                torch.cuda.synchronize(self.detector_device)
++            logging.getLogger("camera_hmr.detector").info(
++                "inference_ms=%d device=%s",
++                round((time.perf_counter() - started) * 1000),
++                self.detector_device,
++            )
+             return predictions
 diff --git a/mesh_estimator.py b/mesh_estimator.py
 index d162c7d..606fe05 100644
 --- a/mesh_estimator.py

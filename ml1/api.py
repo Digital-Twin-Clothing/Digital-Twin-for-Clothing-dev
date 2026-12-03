@@ -17,6 +17,7 @@ from fastapi.responses import FileResponse
 
 from create_twin import TwinInputError, VIEWS, create_twin, warm_models
 
+logging.basicConfig(level=logging.INFO)
 LOGGER = logging.getLogger("ml1.api")
 HERE = Path(__file__).resolve().parent
 JOBS_DIR = Path(os.environ.get("ML1_JOBS_DIR", str(HERE / "jobs"))).resolve()

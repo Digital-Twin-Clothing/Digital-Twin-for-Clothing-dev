@@ -3,7 +3,7 @@ FROM nvidia/cuda:11.8.0-cudnn8-devel-ubuntu22.04
 ENV DEBIAN_FRONTEND=noninteractive \
     PYTHONUNBUFFERED=1 \
     PYOPENGL_PLATFORM=egl \
-    ML1_DETECTOR_DEVICE=cpu \
+    ML1_DETECTOR_DEVICE=cuda \
     ML1_NUM_WORKERS=0 \
     ML1_JOBS_DIR=/var/lib/twin/jobs
 
