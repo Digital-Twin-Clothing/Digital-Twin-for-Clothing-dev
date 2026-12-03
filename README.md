@@ -166,13 +166,40 @@ The instructor's Owner invitations have been sent and show as pending (grey role
 | Computer vision and ML | OpenCV, MediaPipe, SMPL-X, PyTorch |
 | 3D garments | Blender, GLB/glTF |
 
-### Run the app locally
+### Run it locally
+
+You need Node 20.9 or newer and Python 3.9 or newer. From the repository root:
 
 ```sh
-npm ci
-npm test            # unit tests with branch coverage
-npm run dev         # http://localhost:3000
+bash scripts/setup-local.sh   # once: creates .env.local with a fresh AUTH_SECRET, installs the web and Python dependencies
+bash scripts/dev.sh           # starts the try-on service (:8000) and the web app (:3000)
 ```
+
+Open http://localhost:3000. With no other settings:
+
+- Accounts, photos and avatars are kept in `.local-data/` and `tryon-service/fitted_outputs/` (no Google Cloud needed).
+- The email verification link is printed in the terminal running `dev.sh` (no email key needed).
+- Everything works except **building a new 3D body from photos**, which needs the worker below. The home page, shop, bag and cart work, and so does trying clothes on an avatar that already exists.
+
+Tests: `npm test` (web), `cd tryon-service && ../.venv-tryon/bin/python -m pytest tests` (try-on service).
+
+#### Building a 3D body from photos (the `ml1/` worker)
+
+The worker runs CameraHMR and SMPL-X, so it needs the model files (about 12 GB, never in git or in an image). They are licensed for non-commercial research only: do not share them or put them anywhere public.
+
+1. Get read access to the team's private model bucket (ask a project owner), then `gcloud auth login`.
+2. Follow steps 1 to 3 of "Set up" in [ml1/README.md](ml1/README.md) to clone CameraHMR next to this repository, apply our patch and create the Python environment.
+3. Download the models into CameraHMR's `data/` folder:
+   ```sh
+   MODEL_BUCKET=gs://<bucket-name> bash scripts/fetch-models.sh ../CameraHMR/data
+   ```
+   (Or register on the sites listed in `ml1/README.md` and run CameraHMR's own download script.)
+4. From the CameraHMR folder, with the same token the try-on service uses (`scripts/dev.sh` defaults to `local-test-token`):
+   ```sh
+   ML1_API_TOKEN=local-test-token python -m uvicorn api:app --port 8001
+   ```
+
+Upload photos on the create-avatar page and the profile shows the build progress. A build takes a few minutes, and the worker runs one at a time.
 
 With Docker (the same image the pipeline builds):
 
