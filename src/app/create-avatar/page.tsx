@@ -31,6 +31,48 @@ const PHOTO_INSTRUCTIONS: Record<PhotoSlot, string> = {
   right: "Turn to your right side, arms at your sides",
 };
 
+const TIMER_STORAGE_KEY = "avatar-generation-started-at";
+
+function formatElapsedTime(totalSeconds: number) {
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  const formattedMinutes = String(minutes).padStart(2, "0");
+  const formattedSeconds = String(seconds).padStart(2, "0");
+
+  return hours > 0
+    ? `${hours}:${formattedMinutes}:${formattedSeconds}`
+    : `${formattedMinutes}:${formattedSeconds}`;
+}
+
+function readTimerStart(): number | null {
+  try {
+    const stored = window.sessionStorage.getItem(TIMER_STORAGE_KEY);
+    if (!stored) return null;
+    const startedAt = Number(stored);
+    return Number.isFinite(startedAt) && startedAt > 0 ? startedAt : null;
+  } catch (error) {
+    console.warn("Could not read avatar generation timer:", error);
+    return null;
+  }
+}
+
+function saveTimerStart(startedAt: number) {
+  try {
+    window.sessionStorage.setItem(TIMER_STORAGE_KEY, String(startedAt));
+  } catch (error) {
+    console.warn("Could not save avatar generation timer:", error);
+  }
+}
+
+function clearTimerStart() {
+  try {
+    window.sessionStorage.removeItem(TIMER_STORAGE_KEY);
+  } catch (error) {
+    console.warn("Could not clear avatar generation timer:", error);
+  }
+}
+
 export default function CreateAvatarPage() {
   const router = useRouter();
   const { isAuthenticated, isLoading } = useAuth();
@@ -56,6 +98,8 @@ export default function CreateAvatarPage() {
   const [avatarError, setAvatarError] = useState<string | null>(null);
   const [resumeError, setResumeError] = useState<string | null>(null);
   const [avatarModelUrl, setAvatarModelUrl] = useState("/api/avatar/model");
+  const [processingStartedAt, setProcessingStartedAt] = useState<number | null>(null);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
 
   // Redirect to login if not authenticated
   if (!isLoading && !isAuthenticated) {
@@ -102,6 +146,10 @@ export default function CreateAvatarPage() {
   const readyToSubmit = allPhotosUploaded && heightCm !== null;
 
   const startProcessing = useCallback(async () => {
+    const startedAt = Date.now();
+    saveTimerStart(startedAt);
+    setProcessingStartedAt(startedAt);
+    setElapsedSeconds(0);
     setAvatarStatus("submitting");
     setAvatarError(null);
     try {
@@ -119,6 +167,7 @@ export default function CreateAvatarPage() {
 
   useEffect(() => {
     if (isLoading || !isAuthenticated || success) return;
+    if (new URLSearchParams(window.location.search).get("replace") === "1") return;
 
     let active = true;
     const resumeProcessing = async () => {
@@ -133,10 +182,21 @@ export default function CreateAvatarPage() {
           setSuccess(true);
           await startProcessing();
         } else if (["submitting", "queued", "processing", "ready", "failed"].includes(data.status)) {
+          const isActive = ["submitting", "queued", "processing"].includes(data.status);
+          const startedAt = readTimerStart() ?? (isActive ? Date.now() : null);
+          if (isActive && startedAt !== null) saveTimerStart(startedAt);
+          setProcessingStartedAt(startedAt);
+          setElapsedSeconds(
+            startedAt === null ? 0 : Math.max(0, Math.floor((Date.now() - startedAt) / 1000)),
+          );
           setSuccess(true);
           setAvatarStatus(data.status);
           setAvatarError(data.status === "failed" ? data.error || "Avatar processing failed" : null);
           if (typeof data.modelUrl === "string") setAvatarModelUrl(data.modelUrl);
+        } else if (data.status === "not_started") {
+          clearTimerStart();
+          setProcessingStartedAt(null);
+          setElapsedSeconds(0);
         }
       } catch (error) {
         if (!active) return;
@@ -185,6 +245,15 @@ export default function CreateAvatarPage() {
     };
   }, [success, avatarStatus]);
 
+  useEffect(() => {
+    if (processingStartedAt === null) return;
+    if (avatarStatus === "ready" || avatarStatus === "failed") return;
+    const interval = window.setInterval(() => {
+      setElapsedSeconds(Math.max(0, Math.floor((Date.now() - processingStartedAt) / 1000)));
+    }, 1000);
+    return () => window.clearInterval(interval);
+  }, [avatarStatus, processingStartedAt]);
+
   const handleSubmit = async () => {
     if (!allPhotosUploaded) {
       alert("Please upload all 4 photos");
@@ -220,10 +289,26 @@ export default function CreateAvatarPage() {
       return;
     }
 
+    if (new URLSearchParams(window.location.search).get("replace") === "1") {
+      window.history.replaceState(window.history.state, "", window.location.pathname);
+    }
     setUploading(false);
     setSuccess(true);
     await startProcessing();
   };
+
+  const elapsedLabel = avatarStatus === "ready" ? "Generation time" : "Elapsed";
+  const formattedElapsed = formatElapsedTime(elapsedSeconds);
+  const elapsedTimer =
+    processingStartedAt === null ? null : (
+      <p
+        role="timer"
+        aria-label={`${elapsedLabel} ${formattedElapsed}`}
+        className="mt-4 text-sm text-mute"
+      >
+        {elapsedLabel}: {formattedElapsed}
+      </p>
+    );
 
   if (success) {
     return (
@@ -254,14 +339,21 @@ export default function CreateAvatarPage() {
           </div>
 
           {avatarStatus === "ready" ? (
-            <AvatarModel src={avatarModelUrl} />
+            <>
+              <AvatarModel src={avatarModelUrl} />
+              {elapsedTimer}
+            </>
           ) : avatarStatus === "failed" ? (
-            <button type="button" onClick={() => void startProcessing()} className="btn btn-primary">
-              Retry avatar processing
-            </button>
+            <>
+              {elapsedTimer}
+              <button type="button" onClick={() => void startProcessing()} className="btn btn-primary">
+                Retry avatar processing
+              </button>
+            </>
           ) : (
             <div className="rounded-2xl border border-line bg-card p-8 text-mute">
               Status: {avatarStatus === "submitting" ? "submitting job" : avatarStatus}
+              {elapsedTimer}
             </div>
           )}
 

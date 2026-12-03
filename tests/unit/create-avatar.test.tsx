@@ -39,6 +39,8 @@ let fetchSpy: ReturnType<typeof vi.fn>;
 beforeEach(() => {
   authStateStub.isAuthenticated = true;
   authStateStub.isLoading = false;
+  window.sessionStorage.clear();
+  window.history.replaceState(window.history.state, "", "/");
   routerPushSpy.mockReset();
   alertSpy = vi.fn();
   window.alert = alertSpy as any;
@@ -144,6 +146,40 @@ describe("CreateAvatarPage", () => {
     await waitFor(() => {
       expect(fetchSpy).toHaveBeenCalledWith("/api/avatar-photos/process", { method: "POST" });
     });
+  });
+
+  it("shows the upload form when replacing photos for an existing avatar", async () => {
+    window.history.replaceState(window.history.state, "", "/create-avatar?replace=1");
+    fetchSpy.mockImplementation(async (url: string) => {
+      if (url === "/api/avatar-photos/status") {
+        return { ok: true, json: async () => ({ status: "ready", modelUrl: "/api/avatar/model" }) };
+      }
+      return { ok: true, json: async () => ({}) };
+    });
+
+    const { container } = render(<CreateAvatarPage />);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+
+    expect(screen.getByText("Create Your Avatar")).toBeTruthy();
+    expect(slotInputs(container)).toHaveLength(4);
+    expect(fetchSpy).not.toHaveBeenCalledWith("/api/avatar-photos/status", expect.anything());
+  });
+
+  it("shows a live elapsed timer when resuming avatar generation", async () => {
+    window.sessionStorage.setItem("avatar-generation-started-at", String(Date.now() - 125_000));
+    fetchSpy.mockImplementation(async (url: string) => {
+      if (url === "/api/avatar-photos/status") {
+        return { ok: true, json: async () => ({ status: "processing" }) };
+      }
+      return { ok: true, json: async () => ({}) };
+    });
+
+    render(<CreateAvatarPage />);
+
+    const timer = await screen.findByRole("timer");
+    expect(timer.textContent).toMatch(/^Elapsed: 02:\d{2}$/);
+    const initialTime = timer.textContent;
+    await waitFor(() => expect(timer.textContent).not.toBe(initialTime), { timeout: 2500 });
   });
 
   it("S2-HT-01 height in feet and inches is converted to centimetres", async () => {

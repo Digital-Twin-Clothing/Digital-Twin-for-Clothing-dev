@@ -64,10 +64,15 @@ export async function submitTwinJob(
   const form = new FormData();
   form.set("height_cm", String(heightCm));
 
-  for (const slot of SLOTS) {
-    const path = photos[slot];
-    if (!path) throw new Error(`Missing ${slot} avatar photo`);
-    const { data, contentType } = await readObject(path);
+  const photoObjects = await Promise.all(
+    SLOTS.map(async (slot) => {
+      const path = photos[slot];
+      if (!path) throw new Error(`Missing ${slot} avatar photo`);
+      return { slot, ...(await readObject(path)) };
+    }),
+  );
+
+  for (const { slot, data, contentType } of photoObjects) {
     const extension = EXTENSIONS[contentType];
     if (!extension) throw new Error(`Unsupported ${slot} photo type`);
     const photo = new Blob([Uint8Array.from(data)], { type: contentType });
