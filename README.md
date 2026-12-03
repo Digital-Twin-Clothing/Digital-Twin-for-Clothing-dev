@@ -187,11 +187,11 @@ Tests: `npm test` (web), `cd tryon-service && ../.venv-tryon/bin/python -m pytes
 
 The worker runs CameraHMR and SMPL-X, so it needs the model files (about 12 GB, never in git or in an image). They are licensed for non-commercial research only: do not share them or put them anywhere public.
 
-1. Get read access to the team's private model bucket (ask a project owner), then `gcloud auth login`.
+1. Get read access to the private model bucket `gs://digital-twin-clothing-dev-ml-assets` (any member of the `digital-twin-clothing` project has it; otherwise ask a project owner), then `gcloud auth login`.
 2. Follow steps 1 to 3 of "Set up" in [ml1/README.md](ml1/README.md) to clone CameraHMR next to this repository, apply our patch and create the Python environment.
 3. Download the models into CameraHMR's `data/` folder:
    ```sh
-   MODEL_BUCKET=gs://<bucket-name> bash scripts/fetch-models.sh ../CameraHMR/data
+   bash scripts/fetch-models.sh ../CameraHMR/data
    ```
    (Or register on the sites listed in `ml1/README.md` and run CameraHMR's own download script.)
 4. From the CameraHMR folder, with the same token the try-on service uses (`scripts/dev.sh` defaults to `local-test-token`):
