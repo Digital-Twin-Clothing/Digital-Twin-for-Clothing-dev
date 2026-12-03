@@ -79,9 +79,34 @@ jobs:
         env:
           NEXT_TELEMETRY_DISABLED: "1"
 
+  python:
+    name: Python tests (worker and try-on service)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r tryon-service/requirements.txt
+          python -m pip install pytest httpx pillow python-multipart
+
+      - name: Avatar worker API tests (the model is stubbed, no GPU needed)
+        run: python -m pytest ml1/tests -q
+
+      - name: Try-on service tests
+        working-directory: tryon-service
+        run: python -m pytest tests -q
+
   deploy:
     name: Push image and deploy to dev
-    needs: test
+    needs: [test, python]
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     steps:
