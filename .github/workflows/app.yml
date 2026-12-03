@@ -149,22 +149,23 @@ jobs:
             --container web --image "${IMAGE}:${GITHUB_SHA}" \
             --container tryon --image "${TRYON_IMAGE}:${GITHUB_SHA}"
 
-      - name: Check the live page shows this commit
+      - name: Check the live site reports this commit
         run: |
           url=$(gcloud run services describe "${SERVICE}" --project "${PROJECT_ID}" --region "${REGION}" --format='value(status.url)')
           for _ in 1 2 3 4 5 6; do
-            if curl -fsS "$url" | grep -q "${GITHUB_SHA}"; then
+            if curl -fsS "$url/api/health" | grep -q "${GITHUB_SHA}"; then
               echo "Live at $url with commit ${GITHUB_SHA}"
               {
                 echo "## Deployed to dev"
                 echo "URL: $url"
                 echo "Image: ${IMAGE}:${GITHUB_SHA}"
+                echo "Try-on image: ${TRYON_IMAGE}:${GITHUB_SHA}"
               } >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
             sleep 10
           done
-          echo "::error::$url does not show commit ${GITHUB_SHA}"
+          echo "::error::$url/api/health does not report commit ${GITHUB_SHA}"
           exit 1
 
       - name: Check the try-on service answers through the live site

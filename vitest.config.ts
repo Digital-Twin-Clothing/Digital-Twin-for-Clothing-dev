@@ -32,6 +32,7 @@ export default defineConfig({
         "src/lib/replicas.ts",
         "src/app/api/measurements/route.ts",
         "src/lib/build-info.ts",
+        "src/app/api/health/route.ts",
         "src/middleware.ts",
         "src/app/create-avatar/page.tsx",
         "src/components/landing/HelloWorldBanner.tsx",
