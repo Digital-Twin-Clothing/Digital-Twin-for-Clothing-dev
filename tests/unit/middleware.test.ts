@@ -1,4 +1,4 @@
-// S1-UT-09: route guard in src/middleware.ts
+// S1-UT-09: route guard in src/proxy.ts
 // Test double: the next-auth stub makes auth(handler) return the handler itself,
 // so each test sets req.auth directly (null = signed out).
 import { describe, it, expect, vi } from "vitest";

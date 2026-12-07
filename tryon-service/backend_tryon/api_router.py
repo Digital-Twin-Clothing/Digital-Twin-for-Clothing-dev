@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import hashlib
 import json
 import re
 import os
@@ -236,7 +237,7 @@ def _user_error(body: Dict[str, Any]) -> str:
     return GENERIC_BUILD_ERROR if not error or error.startswith("internal error") else error
 
 
-def submit_ml1_build(avatar_id: str, height_cm: float, photos: Dict[str, str]) -> Dict[str, Any]:
+def submit_ml1_build(avatar_id: str, height_cm: float, photos: Dict[str, str], fresh: bool = False) -> Dict[str, Any]:
     files = {}
     for view in VIEWS:
         if not photos.get(view):
@@ -245,7 +246,11 @@ def submit_ml1_build(avatar_id: str, height_cm: float, photos: Dict[str, str]) -
         files[view] = (f"{view}.{ext}", data, "image/jpeg" if ext == "jpg" else f"image/{ext}")
     body, content_type = _multipart({"height_cm": f"{height_cm:.2f}"}, files)
     # The worker requires an Idempotency-Key (a UUID): sending the same one again returns the same job.
-    status, raw = _ml1_request("POST", "/twins", body, content_type, {"Idempotency-Key": str(uuid.uuid4())})
+    # The key comes from the avatar and its photos, so a repeated request (for example after a
+    # timeout) does not start a second GPU job. A deliberate retry gets a new key.
+    digest = hashlib.sha256(f"{height_cm:.2f}".encode() + b"".join(files[v][1] for v in VIEWS)).hexdigest()
+    key = uuid.uuid4() if fresh else uuid.uuid5(uuid.NAMESPACE_URL, f"{avatar_id}:{digest}")
+    status, raw = _ml1_request("POST", "/twins", body, content_type, {"Idempotency-Key": str(key)})
     if status not in (200, 202):
         detail = json.loads(raw or b"{}").get("detail") if raw.startswith(b"{") else None
         if status in (413, 422) and isinstance(detail, str):
@@ -386,7 +391,7 @@ def reconstruct_user_avatar(req: ReconstructAvatarRequest) -> Dict[str, Any]:
             return check_ml1_build(resolved_id)
         if current and current["build_status"] == "failed" and not req.retry:
             return current
-        return submit_ml1_build(resolved_id, req.height_cm, req.photos or {})
+        return submit_ml1_build(resolved_id, req.height_cm, req.photos or {}, bool(req.retry))
 
     template = TEMPLATE_OBJ if TEMPLATE_OBJ.exists() else AVATARS_DIR / "avatar_athletic.obj"
     params = _register_avatar(

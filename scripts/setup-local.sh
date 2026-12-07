@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 need() { command -v "$1" >/dev/null 2>&1 || { echo "Missing $1. $2" >&2; exit 1; }; }
-need node "Install Node 20.9 or newer (https://nodejs.org)."
+need node "Install Node 22 or newer (https://nodejs.org)."
 need npm "Comes with Node."
 need python3 "Install Python 3.9 or newer."
 
