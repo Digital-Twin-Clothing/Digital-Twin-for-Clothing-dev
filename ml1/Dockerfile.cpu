@@ -13,8 +13,7 @@ FROM python:3.10-slim-bookworm
 ENV DEBIAN_FRONTEND=noninteractive \
     PYTHONUNBUFFERED=1 \
     PYOPENGL_PLATFORM=egl \
-    ML1_DETECTOR_DEVICE=cpu \
-    ML1_NUM_WORKERS=2
+    ML1_DETECTOR_DEVICE=cpu
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
         git build-essential libgl1 libglib2.0-0 libegl1 libturbojpeg0 \

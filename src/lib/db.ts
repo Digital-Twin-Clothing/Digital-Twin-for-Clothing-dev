@@ -5,7 +5,7 @@ import path from "node:path";
 type LocalKey = { kind: string; name: string; _localKey: string };
 type EntityRecord = Record<string, unknown>;
 
-const LOCAL_DB_PATH = path.join(process.cwd(), ".local-data", "datastore.json");
+const LOCAL_DB_PATH = path.join(/*turbopackIgnore: true*/ process.cwd(), ".local-data", "datastore.json");
 
 function readStore(): Record<string, EntityRecord> {
   try {

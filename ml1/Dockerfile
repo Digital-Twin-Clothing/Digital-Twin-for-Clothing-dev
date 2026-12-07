@@ -4,7 +4,6 @@ ENV DEBIAN_FRONTEND=noninteractive \
     PYTHONUNBUFFERED=1 \
     PYOPENGL_PLATFORM=egl \
     ML1_DETECTOR_DEVICE=cuda \
-    ML1_NUM_WORKERS=0 \
     ML1_JOBS_DIR=/var/lib/twin/jobs
 
 RUN apt-get update && apt-get install -y --no-install-recommends \

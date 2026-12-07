@@ -65,9 +65,6 @@ def _run_job(job_dir: Path) -> None:
         result = create_twin(job_dir)
         _write_status(job_dir, "done")
         status = "done"
-        for view in VIEWS:
-            for extension in PHOTO_TYPES.values():
-                (job_dir / f"{view}{extension}").unlink(missing_ok=True)
     except TwinInputError as error:
         _write_json(job_dir / "body.json", {"status": "failed", "error": str(error)})
         _write_status(job_dir, "failed", str(error))
@@ -77,6 +74,10 @@ def _run_job(job_dir: Path) -> None:
         _write_json(job_dir / "body.json", {"status": "failed", "error": message})
         _write_status(job_dir, "failed", message)
     finally:
+        # The photos are never needed after the build, whether it worked or not.
+        for view in VIEWS:
+            for extension in PHOTO_TYPES.values():
+                (job_dir / f"{view}{extension}").unlink(missing_ok=True)
         LOGGER.info(
             "Avatar job %s finished status=%s processing_ms=%d",
             job_id,
@@ -119,7 +120,8 @@ def _job_dir(job_id: str) -> Path:
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     JOBS_DIR.mkdir(parents=True, exist_ok=True)
-    warm_models()
+    if os.environ.get("ML1_WARM_MODELS", "1") != "0":
+        warm_models()
     for job_dir in JOBS_DIR.iterdir():
         status_path = job_dir / "status.json"
         if not job_dir.is_dir() or not status_path.is_file():
