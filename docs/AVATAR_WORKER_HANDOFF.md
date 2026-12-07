@@ -1,5 +1,7 @@
 # Avatar generation worker handoff
 
+> **Update (QA DEF-10):** the Next.js process/status/model routes and `src/lib/twin-worker.ts` described below were removed. The try-on service (`tryon-service/`) now sends the photos to the worker and tracks the job; see `ml1/README.md` for the current flow.
+
 This is the working handoff for the four-photo avatar pipeline: how the web app, worker, model, and Google Cloud deployment fit together; what has been verified; and what the next teammate should check before changing or merging it.
 
 ## Current snapshot

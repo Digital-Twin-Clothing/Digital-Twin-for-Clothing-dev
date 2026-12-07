@@ -105,6 +105,10 @@ jobs:
         working-directory: tryon-service
         run: python -m pytest tests -q
 
+      - name: Fit verification (72 body, garment and size combinations)
+        working-directory: tryon-service
+        run: python tests/run_verification.py
+
   deploy:
     name: Push image and deploy to dev
     needs: [test, python]

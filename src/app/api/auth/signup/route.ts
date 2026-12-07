@@ -21,7 +21,8 @@ export async function POST(request: Request) {
 
     const existing = await getUserByEmail(email);
     if (existing?.emailVerified) {
-      return NextResponse.json({ error: "User already exists" }, { status: 400 });
+      // Answer exactly as for a new sign-up, so this form cannot be used to find out who has an account.
+      return NextResponse.json({ message: "Check your email to verify your account.", email: existing.email }, { status: 201 });
     }
 
     // New account, or a previous signup that was never verified: (re)send the link.
