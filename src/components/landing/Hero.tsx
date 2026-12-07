@@ -11,7 +11,7 @@ const HEADLINE = ["Four photos.", "One twin.", "Every fit."];
 
 const STATS = [
   { value: 4, prefix: "", suffix: "", label: "photos" },
-  { value: 5, prefix: "~", suffix: " min", label: "to build your 3D body" },
+  { value: 10, prefix: "~", suffix: " sec", label: "to build your 3D body" },
 ];
 
 const MEASUREMENTS = [

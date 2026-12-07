@@ -5,7 +5,7 @@ export function Cta() {
   return (
     <section id="cta" className="border-t border-line px-[var(--pad)] py-36 text-center">
       <Reveal as="p" className="eyebrow">
-        Two minutes for the photos, a few more to build
+        Two minutes for the photos, about ten seconds to build
       </Reveal>
       <RevealLines
         className="mb-10 mt-3.5 font-serif text-[clamp(56px,10vw,150px)] font-normal leading-none"
