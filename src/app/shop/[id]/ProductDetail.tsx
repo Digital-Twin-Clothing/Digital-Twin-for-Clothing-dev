@@ -247,7 +247,7 @@ export function ProductDetail({ product, fit }: { product: Product; fit: FitInfo
               Try on your 3D body{size ?? recommended ? ` (size ${size ?? recommended})` : ""} →
             </Link>
           )}
-          <AddToBag product={{ id: product.id, title: product.title, brand: product.brand, price: product.price, image: product.image }} size={size} />
+          <AddToBag product={{ id: product.id, title: product.title, brand: product.brand, price: product.price, image: product.image, url: product.url }} size={size} />
         </div>
 
         {isExternalUrl && (

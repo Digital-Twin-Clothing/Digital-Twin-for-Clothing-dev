@@ -101,7 +101,7 @@ export default async function ShopTryOnPage({
     <div className="min-h-screen bg-bg">
       <div className="mx-auto max-w-5xl px-6 py-16">
         <ShopTryOn
-          product={{ id: product.id, title: product.title, brand: product.brand, price: product.price, image: product.image, type: product.type, sizes: product.sizes }}
+          product={{ id: product.id, title: product.title, brand: product.brand, price: product.price, image: product.image, type: product.type, sizes: product.sizes, url: product.url }}
           options={options}
           recommended={recommended}
           largest={largest}

@@ -9,6 +9,9 @@ const money = (n: number) => `$${n.toFixed(2)}`;
 export function CartView() {
   const { items, count, total, ready, setQty, remove } = useCart();
 
+  // One checkout per shop: each outside shop sells (and charges for) its own items.
+  const shops = [...new Map(items.filter((i) => i.url).map((i) => [new URL(i.url!).host, { host: new URL(i.url!).host, url: i.url! }])).values()];
+
   if (!ready) return <p className="text-mute">Loading your bag…</p>;
 
   if (items.length === 0) {
@@ -87,10 +90,29 @@ export function CartView() {
           <span>Subtotal</span>
           <span className="font-medium">{money(total)}</span>
         </div>
-        <button type="button" disabled className="mt-6 w-full rounded-full bg-ink px-6 py-3.5 text-sm font-medium text-bg opacity-40">
-          Checkout
-        </button>
-        <p className="mt-3 text-xs leading-relaxed text-mute">Checkout is not connected yet, so nothing is charged. Your bag is kept in this browser.</p>
+        {shops.length === 0 ? (
+          <p className="mt-6 text-sm text-mute">Checkout is not available for these items yet. If you added them a while ago, remove them and add them again.</p>
+        ) : (
+          <div className="mt-6 space-y-3">
+            {shops.map((s) => (
+              <a
+                key={s.host}
+                href={s.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex w-full items-center justify-center rounded-full bg-ink px-6 py-3.5 text-sm font-medium text-bg transition-opacity hover:opacity-90"
+              >
+                {shops.length === 1 ? "Checkout" : `Checkout at ${s.host}`}
+              </a>
+            ))}
+          </div>
+        )}
+        <p className="mt-3 text-xs leading-relaxed text-mute">
+          {shops.length > 1
+            ? "Your items come from different shops, so each one has its own checkout. "
+            : "Checkout opens the shop that sells your item, where you pay. "}
+          Your bag is kept in this browser.
+        </p>
       </aside>
     </div>
   );
