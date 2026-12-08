@@ -10,7 +10,7 @@ export function AddToBag({
   size,
   variant = "outline",
 }: {
-  product: { id: string; title: string; brand: string; price: number; image: string };
+  product: { id: string; title: string; brand: string; price: number; image: string; url?: string };
   size: string | null;
   variant?: "outline" | "solid";
 }) {
@@ -32,7 +32,7 @@ export function AddToBag({
         disabled={!size}
         onClick={() => {
           if (!size) return;
-          add({ id: product.id, size, title: product.title, brand: product.brand, price: product.price, image: product.image });
+          add({ id: product.id, size, title: product.title, brand: product.brand, price: product.price, image: product.image, ...(product.url?.startsWith("https://") ? { url: product.url } : {}) });
           setAdded(true);
         }}
         className={

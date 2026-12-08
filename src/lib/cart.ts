@@ -8,6 +8,8 @@ export type CartItem = {
   brand: string;
   price: number;
   image: string;
+  /** The product page on the store that sells it, when it is an outside store. */
+  url?: string;
 };
 
 export const MAX_QTY = 10;
@@ -48,7 +50,7 @@ export function parseCart(raw: string | null): CartItem[] {
         typeof o.id === "string" && typeof o.size === "string" && typeof o.title === "string" && typeof o.brand === "string" &&
         typeof o.image === "string" && typeof o.price === "number" && isFinite(o.price) && o.price >= 0 && typeof o.qty === "number";
       const qty = ok ? clampQty(o.qty!) : 0;
-      return ok && qty > 0 ? [{ id: o.id!, size: o.size!, title: o.title!, brand: o.brand!, price: o.price!, image: o.image!, qty }] : [];
+      return ok && qty > 0 ? [{ id: o.id!, size: o.size!, title: o.title!, brand: o.brand!, price: o.price!, image: o.image!, qty, ...(typeof o.url === "string" && /^https:\/\//.test(o.url) ? { url: o.url } : {}) }] : [];
     });
   } catch {
     return [];

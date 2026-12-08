@@ -46,4 +46,9 @@ describe("cart", () => {
     const saved = JSON.stringify([line({ qty: 2 }), { id: 5 }, line({ id: "x", qty: 0 }), line({ id: "y", price: -1 }), line({ id: "z", qty: 50 })]);
     expect(parseCart(saved).map((i) => [i.id, i.qty])).toEqual([["a1", 2], ["z", MAX_QTY]]);
   });
+
+  it("keeps the shop link only when it is a secure web address", () => {
+    const saved = JSON.stringify([line({ id: "a", url: "https://shop.example/products/x" }), line({ id: "b", url: "javascript:alert(1)" })]);
+    expect(parseCart(saved).map((i) => i.url)).toEqual(["https://shop.example/products/x", undefined]);
+  });
 });

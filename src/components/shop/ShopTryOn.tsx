@@ -35,7 +35,7 @@ export function ShopTryOn({
   skeleton,
   bodyHeightM,
 }: {
-  product: { id: string; title: string; brand: string; price: number; image: string; type: ClothingType; sizes: string[] };
+  product: { id: string; title: string; brand: string; price: number; image: string; url?: string; type: ClothingType; sizes: string[] };
   options: Record<string, SizeOption>;
   recommended: string | null;
   /** Set when the person is bigger than every size in stock: the largest size, the closest one. */
