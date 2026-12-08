@@ -104,10 +104,6 @@ export function UsedMeasurements({ used }: { used: { label: string; cm: number }
           {u.label} {Math.round((u.cm / 2.54) * 10) / 10}″ ({Math.round(u.cm)} cm)
         </span>
       ))}
-      {" · "}
-      <Link href="/profile#measurements" className="text-ink underline underline-offset-4">
-        Edit
-      </Link>
     </p>
   );
 }

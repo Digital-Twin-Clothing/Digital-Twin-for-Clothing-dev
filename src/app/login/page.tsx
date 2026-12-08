@@ -48,7 +48,9 @@ function LoginForm() {
       } else if (result?.error) {
         setError("Invalid email or password");
       } else {
-        router.push("/");
+        // Go back to the page the visitor asked for, but only to a path on this site.
+        const wanted = new URLSearchParams(window.location.search).get("callbackUrl") ?? "";
+        router.push(wanted.startsWith("/") && !wanted.startsWith("//") && !wanted.startsWith("/\\") ? wanted : "/");
         router.refresh();
       }
     } catch (err) {

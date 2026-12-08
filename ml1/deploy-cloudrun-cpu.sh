@@ -88,7 +88,7 @@ case "${1:-}" in
       --port 8000 \
       --add-volume "name=models,type=cloud-storage,bucket=${BUCKET},readonly=true" \
       --add-volume-mount "volume=models,mount-path=/app/CameraHMR/data" \
-      --set-env-vars "ML1_NUM_WORKERS=2,ML1_DETECTOR_DEVICE=cpu" \
+      --set-env-vars "ML1_DETECTOR_DEVICE=cpu" \
       --set-secrets "ML1_API_TOKEN=${SECRET}:latest" \
       --allow-unauthenticated   # anyone can reach it, but every /twins call needs the API key
     echo "Service URL (set as ML1_API_URL on the try-on service):"

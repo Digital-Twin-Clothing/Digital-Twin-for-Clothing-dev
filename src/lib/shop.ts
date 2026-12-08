@@ -59,7 +59,7 @@ function mapCatalogGarments(garments: CatalogGarment[]): Product[] {
 
 export function load3DCatalogProducts(): Product[] {
   try {
-    const catPath = path.join(process.cwd(), "tryon-service", "catalog", "catalog.json");
+    const catPath = path.join(/*turbopackIgnore: true*/ process.cwd(), "tryon-service", "catalog", "catalog.json");
     const raw = fs.readFileSync(catPath, "utf-8");
     const parsed = JSON.parse(raw) as { garments?: CatalogGarment[] };
     return mapCatalogGarments(parsed.garments ?? []);

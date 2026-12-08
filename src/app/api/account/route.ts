@@ -20,6 +20,7 @@ export async function DELETE() {
 
   await Promise.all(photoUrls.map((url) => deleteObject(url)));
   await db.delete(key);
+  await db.delete(db.key(["BodyProfile", userId]));
   await deleteUserAvatarMesh(userId);
   await deleteUserByEmail(email);
 

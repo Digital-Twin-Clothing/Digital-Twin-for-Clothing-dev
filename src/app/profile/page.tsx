@@ -3,9 +3,9 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth-helpers";
 import { db } from "@/lib/db";
 import { formatHeight } from "@/lib/height";
-// import { DEFAULT_HEIGHT_CM, getMeasurements } from "@/lib/body-profile"; // hidden for now
+import { getMeasurements } from "@/lib/body-profile";
 // import { Mannequin } from "@/components/profile/Mannequin"; // stand-in body: hidden for now
-// import { MeasurementsForm } from "@/components/profile/MeasurementsForm"; // hidden for now
+import { MeasurementsForm } from "@/components/profile/MeasurementsForm";
 import { checkAvatarBuild, fetchLiveAvatarProfile, reconstructUserAvatar, userAvatarId } from "@/lib/tryon";
 import { ProfileAvatarSection } from "@/components/tryon/ProfileAvatarSection";
 import { ProfileDataControls } from "@/components/tryon/ProfileDataControls";
@@ -78,12 +78,13 @@ export default async function ProfilePage() {
           }
         />
 
-        {/* The typed measurements form is hidden for now (the 3D body supplies the sizes):
-        <div id="measurements" className="mb-10 scroll-mt-24">
-          <h2 className="mb-4 font-serif text-2xl text-ink">Your measurements</h2>
-          <MeasurementsForm initial={null} />
-        </div>
-        */}
+        {/* Typed measurements are only used until a 3D body is built from photos; after that the 3D body supplies the sizes. */}
+        {liveAvatar?.reconstruction_mode !== "camerahmr_smplx" && (
+          <div id="measurements" className="mb-10 scroll-mt-24">
+            <h2 className="mb-4 font-serif text-2xl text-ink">Your measurements</h2>
+            <MeasurementsForm initial={await getMeasurements(user.id)} />
+          </div>
+        )}
 
         <section className="mt-20">
           <SectionHead

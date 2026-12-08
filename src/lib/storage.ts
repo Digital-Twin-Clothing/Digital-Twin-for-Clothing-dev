@@ -2,7 +2,7 @@ import { Storage } from "@google-cloud/storage";
 import fs from "node:fs/promises";
 import path from "node:path";
 
-const LOCAL_STORAGE_ROOT = path.join(process.cwd(), ".local-data", "storage");
+const LOCAL_STORAGE_ROOT = path.join(/*turbopackIgnore: true*/ process.cwd(), ".local-data", "storage");
 
 const bucketName = () => {
   const name = process.env.GCS_BUCKET;
@@ -14,7 +14,7 @@ const useLocalDevStorage = () => !process.env.GCS_BUCKET && process.env.NODE_ENV
 
 function localFilePath(objectPath: string): { filePath: string; metaPath: string } {
   const safe = path.normalize(objectPath).replace(/^(\.\.(\/|\\|$))+/, "");
-  const filePath = path.join(LOCAL_STORAGE_ROOT, safe);
+  const filePath = path.join(/*turbopackIgnore: true*/ LOCAL_STORAGE_ROOT, safe);
   return { filePath, metaPath: `${filePath}.meta.json` };
 }
 
@@ -37,7 +37,7 @@ export async function readObject(url: string): Promise<{ data: Buffer; contentTy
     const { filePath, metaPath } = localFilePath(localMatch[1]);
     const [data, metaRaw] = await Promise.all([
       fs.readFile(filePath),
-      fs.readFile(metaPath, "utf-8").catch(() => "{}"),
+      fs.readFile(/*turbopackIgnore: true*/ metaPath, "utf-8").catch(() => "{}"),
     ]);
     const meta = JSON.parse(metaRaw) as { contentType?: string };
     return { data, contentType: meta.contentType || "application/octet-stream" };

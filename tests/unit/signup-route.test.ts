@@ -65,11 +65,11 @@ describe("POST /api/auth/signup", () => {
     expect(emailMock.sendVerificationEmail).toHaveBeenCalledWith(valid.email, valid.name, "tok");
   });
 
-  it("S1-UT-04 email already registered and verified: rejected, nothing is sent", async () => {
+  it("S1-UT-04 email already registered and verified: same answer as a new sign-up (QA DEF-09), nothing is sent", async () => {
     authStoreMock.getUserByEmail.mockResolvedValue({ id: "u0", email: valid.email, name: "M", emailVerified: true });
     const res = await POST(signupRequest(valid));
-    expect(res.status).toBe(400);
-    expect(await res.json()).toEqual({ error: "User already exists" });
+    expect(res.status).toBe(201);
+    expect(await res.json()).toEqual({ message: "Check your email to verify your account.", email: valid.email });
     expect(authStoreMock.createUser).not.toHaveBeenCalled();
     expect(emailMock.sendVerificationEmail).not.toHaveBeenCalled();
   });
