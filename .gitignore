@@ -67,3 +67,6 @@ gcloud-credentials*.json
 
 # GitHub Actions Google credentials
 gha-creds-*.json
+
+# Allow non-secret prod configuration
+!prod.tfvars

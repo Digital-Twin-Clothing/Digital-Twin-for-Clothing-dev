@@ -1,11 +1,11 @@
-# Infrastructure pipeline for the dev environment.
-#   Pull request into infrastructure: fmt -check, validate and plan; the plan
-#   is posted on the pull request and in the job summary.
-#   Merge into infrastructure: apply to dev, then a second plan that must
-#   report no changes.
+# Infrastructure pipeline for the dev and prod environments.
+#   Pull request into infrastructure: fmt -check, then validate and plan for dev
+#   and for prod; each plan is posted on the pull request and in the job summary.
+#   Merge into infrastructure: apply to dev, then to prod; after each apply a
+#   second plan must report no changes.
 # Sign-in to Google Cloud is keyless (Workload Identity Federation). No cloud
 # keys are stored in GitHub; only this repository is trusted (infra/bootstrap).
-name: Terraform (dev)
+name: Terraform (dev and prod)
 
 # No path filters: every pull request into infrastructure gets a plan, so the
 # required "Terraform plan" check can never be left waiting.
@@ -65,6 +65,7 @@ jobs:
         run: terraform validate -no-color
 
       - name: Plan
+        shell: bash
         run: terraform plan -input=false -no-color -var-file=dev.tfvars -out=dev.tfplan | tee plan.txt
 
       - name: Show the plan in the job summary
@@ -88,6 +89,57 @@ jobs:
             const plan = fs.readFileSync('infra/environments/dev/plan.txt', 'utf8');
             const body = [
               '### Terraform plan for dev',
+              `Commit ${context.sha.slice(0, 7)}`,
+              '',
+              '<details><summary>Show plan</summary>',
+              '',
+              '```',
+              plan.slice(-60000),
+              '```',
+              '</details>',
+            ].join('\n');
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body,
+            });
+
+      - name: Init (prod)
+        working-directory: infra/environments/prod
+        run: terraform init -input=false
+
+      - name: Validate (prod)
+        working-directory: infra/environments/prod
+        run: terraform validate -no-color
+
+      - name: Plan (prod)
+        working-directory: infra/environments/prod
+        shell: bash
+        run: terraform plan -input=false -no-color -var-file=prod.tfvars -out=prod.tfplan | tee plan.txt
+
+      - name: Show the prod plan in the job summary
+        if: always()
+        working-directory: infra/environments/prod
+        run: |
+          if [ -f plan.txt ]; then
+            {
+              echo "## Terraform plan for prod"
+              echo '```'
+              tail -c 60000 plan.txt
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Post the prod plan on the pull request
+        if: success()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const plan = fs.readFileSync('infra/environments/prod/plan.txt', 'utf8');
+            const body = [
+              '### Terraform plan for prod',
               `Commit ${context.sha.slice(0, 7)}`,
               '',
               '<details><summary>Show plan</summary>',
@@ -152,6 +204,39 @@ jobs:
             echo "## Applied to dev"
             echo "Hello World URL: $(terraform output -raw hello_world_url)"
             echo "Image repository: $(terraform output -raw image_repository)"
+            echo
+            echo "Second plan right after apply: **no changes**"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Init (prod)
+        working-directory: infra/environments/prod
+        run: terraform init -input=false
+
+      - name: Apply (prod)
+        working-directory: infra/environments/prod
+        run: terraform apply -input=false -auto-approve -no-color -var-file=prod.tfvars
+
+      - name: Second plan must show no changes (prod)
+        working-directory: infra/environments/prod
+        run: |
+          set +e
+          terraform plan -input=false -no-color -detailed-exitcode -var-file=prod.tfvars > second-plan.txt
+          code=$?
+          set -e
+          cat second-plan.txt
+          if [ "$code" -eq 2 ]; then
+            echo "::error::The prod plan after apply still shows changes"
+            exit 1
+          fi
+          exit "$code"
+
+      - name: Write the prod summary
+        working-directory: infra/environments/prod
+        run: |
+          {
+            echo "## Applied to prod"
+            echo "Site: $(terraform output -raw site_url)"
+            echo "GPU worker enabled: $(terraform output -raw gpu_worker_enabled)"
             echo
             echo "Second plan right after apply: **no changes**"
           } >> "$GITHUB_STEP_SUMMARY"
