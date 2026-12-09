@@ -1,0 +1,131 @@
+
+> digital-twins-web@0.1.0 build
+> next build
+
+▲ Next.js 16.4.6 (Turbopack)
+✓ Running next.config.ts took 27ms
+Attention: Next.js now collects completely anonymous telemetry regarding usage.
+This information is used to shape Next.js' roadmap and prioritize features.
+You can learn more, including how to opt-out if you'd not like to participate in this anonymous program, by visiting the following URL:
+https://nextjs.org/telemetry
+
+- Experiments (use with caution):
+  · proxyClientMaxBodySize: "15mb"
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 7.1s
+  Running TypeScript ...
+  Finished TypeScript in 5.7s ...
+  Collecting page data using 3 workers ...
+  Generating static pages using 3 workers (0/20) ...
+  Generating static pages using 3 workers (5/20) 
+  Generating static pages using 3 workers (10/20) 
+  Generating static pages using 3 workers (15/20) 
+✓ Generating static pages using 3 workers (20/20) in 1079ms
+Turbopack build encountered 2 warnings:
+./src/lib/storage.ts:39:7
+Warning: Dynamic filesystem access causes tracing of the whole project
+  [90m37 |[0m     [36mconst[0m { filePath, metaPath } = localFilePath(localMatch[[35m1[0m]);
+  [90m38 |[0m     [36mconst[0m [data, metaRaw] = [36mawait[0m [33mPromise[0m.all([
+[33m[1m>[0m [90m39 |[0m       fs.readFile(filePath),
+  [90m   |[0m       [33m[1m^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m40 |[0m       fs.readFile(metaPath, [32m"utf-8"[0m).[36mcatch[0m(() => [32m"{}"[0m),
+  [90m41 |[0m     ]);
+  [90m42 |[0m     [36mconst[0m meta = [33mJSON[0m.parse(metaRaw) [36mas[0m { contentType?: string };
+
+Static analysis determined that this filesystem access causes the whole project to be traced and included in the output.
+This is usually unintentional and leads to all source files (including the public folder) to be deployed as part of the server code.
+This can slow down deployments or lead to failures when size limits are exceeded.
+To resolve this, you can
+- make sure the path is statically scoped to some subfolder, for example path.join(process.cwd(), 'data', bar), or
+- only use them in development, or
+- opt out by adding an ignore comment to the highlighted call: fs.readFile(/*turbopackIgnore: true*/ ...), or
+- remove them.
+
+Import traces:
+  #1 [App Route]:
+    ./src/lib/storage.ts
+    ./src/app/api/avatar-photos/status/route.ts
+
+  #2 [App Route]:
+    ./src/lib/storage.ts
+    ./src/lib/storage.ts
+    ./src/app/api/avatar-model/route.ts
+
+  #3 [Server Component]:
+    ./src/lib/storage.ts
+    ./src/lib/tryon.ts
+    ./src/app/try-on/page.tsx
+
+
+./src/lib/storage.ts:40:7
+Warning: Dynamic filesystem access causes tracing of the whole project
+  [90m38 |[0m     [36mconst[0m [data, metaRaw] = [36mawait[0m [33mPromise[0m.all([
+  [90m39 |[0m       fs.readFile(filePath),
+[33m[1m>[0m [90m40 |[0m       fs.readFile(metaPath, [32m"utf-8"[0m).[36mcatch[0m(() => [32m"{}"[0m),
+  [90m   |[0m       [33m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m41 |[0m     ]);
+  [90m42 |[0m     [36mconst[0m meta = [33mJSON[0m.parse(metaRaw) [36mas[0m { contentType?: string };
+  [90m43 |[0m     [36mreturn[0m { data, contentType: meta.contentType || [32m"application/octet-stream"[0m };
+
+Static analysis determined that this filesystem access causes the whole project to be traced and included in the output.
+This is usually unintentional and leads to all source files (including the public folder) to be deployed as part of the server code.
+This can slow down deployments or lead to failures when size limits are exceeded.
+To resolve this, you can
+- make sure the path is statically scoped to some subfolder, for example path.join(process.cwd(), 'data', bar), or
+- only use them in development, or
+- opt out by adding an ignore comment to the highlighted call: fs.readFile(/*turbopackIgnore: true*/ ...), or
+- remove them.
+
+Import traces:
+  #1 [App Route]:
+    ./src/lib/storage.ts
+    ./src/app/api/avatar-photos/status/route.ts
+
+  #2 [App Route]:
+    ./src/lib/storage.ts
+    ./src/lib/storage.ts
+    ./src/app/api/avatar-model/route.ts
+
+  #3 [Server Component]:
+    ./src/lib/storage.ts
+    ./src/lib/tryon.ts
+    ./src/app/try-on/page.tsx
+
+
+  Finalizing page optimization ...
+
+Route (app)                     Revalidate  Expire
+┌ ○ /
+├ ○ /_not-found
+├ ƒ /api/account
+├ ƒ /api/auth/[...nextauth]
+├ ƒ /api/auth/signup
+├ ƒ /api/auth/verify
+├ ƒ /api/avatar-model
+├ ƒ /api/avatar-photos
+├ ƒ /api/avatar-photos/[slot]
+├ ƒ /api/avatar-photos/process
+├ ƒ /api/avatar-photos/status
+├ ƒ /api/avatar-reconstruct
+├ ƒ /api/avatar/model
+├ ƒ /api/health
+├ ƒ /api/measurements
+├ ƒ /api/tryon/[...path]
+├ ○ /cart
+├ ○ /create-avatar
+├ ƒ /dashboard
+├ ○ /login
+├ ƒ /profile
+├ ○ /shop                               1h      1y
+├ ƒ /shop/[id]
+├ ƒ /shop/[id]/try-on
+├ ○ /signup
+└ ƒ /try-on
+
+
+ƒ Proxy (Middleware)
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+

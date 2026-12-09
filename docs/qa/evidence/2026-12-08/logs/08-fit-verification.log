@@ -1,0 +1,30 @@
+{
+  "status": "PASS",
+  "total_combinations_tested": 120,
+  "body_types_tested": [
+    "avatar_slim",
+    "avatar_athletic",
+    "avatar_plus"
+  ],
+  "garments_tested": 10,
+  "total_initial_clipping_vertices_resolved": 426144,
+  "remaining_clipping_vertices": 0,
+  "max_uncached_latency_ms": 268.22,
+  "avg_uncached_latency_ms": 98.52,
+  "cached_swap_latency_ms": 0.58,
+  "max_glb_size_kb": 1828.8,
+  "sample_recommendations": {
+    "avatar_slim": {
+      "classic-leather-jacket": "S",
+      "straight-leg-chinos": "S"
+    },
+    "avatar_athletic": {
+      "classic-leather-jacket": "L",
+      "straight-leg-chinos": "S"
+    },
+    "avatar_plus": {
+      "classic-leather-jacket": "XL",
+      "straight-leg-chinos": "XL"
+    }
+  }
+}
