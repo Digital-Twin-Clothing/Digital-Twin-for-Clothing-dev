@@ -65,6 +65,7 @@ jobs:
         run: terraform validate -no-color
 
       - name: Plan
+        shell: bash
         run: terraform plan -input=false -no-color -var-file=dev.tfvars -out=dev.tfplan | tee plan.txt
 
       - name: Show the plan in the job summary
@@ -114,6 +115,7 @@ jobs:
 
       - name: Plan (prod)
         working-directory: infra/environments/prod
+        shell: bash
         run: terraform plan -input=false -no-color -var-file=prod.tfvars -out=prod.tfplan | tee plan.txt
 
       - name: Show the prod plan in the job summary
