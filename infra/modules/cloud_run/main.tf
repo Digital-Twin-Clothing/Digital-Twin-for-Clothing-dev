@@ -3,7 +3,7 @@
 
 resource "google_service_account" "app" {
   account_id   = var.runtime_account_id
-  display_name = "Runtime account of the dev web app"
+  display_name = "Runtime account of the ${var.environment} web app"
 }
 
 resource "google_secret_manager_secret_iam_member" "app_reads" {
@@ -81,9 +81,13 @@ resource "google_cloud_run_v2_service" "app" {
         value = "true"
       }
 
-      env {
-        name  = "DATABASE_HOST"
-        value = var.database_host
+      # Only set when the environment has a data VM (dev does; prod does not).
+      dynamic "env" {
+        for_each = var.database_host == "" ? [] : [var.database_host]
+        content {
+          name  = "DATABASE_HOST"
+          value = env.value
+        }
       }
 
       env {
@@ -142,17 +146,25 @@ resource "google_cloud_run_v2_service" "app" {
       }
 
       # The photo-to-3D worker (used by the upload flow already live on main).
-      env {
-        name  = "TWIN_WORKER_URL"
-        value = var.twin_worker_url
+      # Left out when twin_worker_url is empty: the try-on service then builds a
+      # labelled stand-in body instead of calling the GPU worker.
+      dynamic "env" {
+        for_each = var.twin_worker_url == "" ? [] : [var.twin_worker_url]
+        content {
+          name  = "TWIN_WORKER_URL"
+          value = env.value
+        }
       }
 
-      env {
-        name = "TWIN_WORKER_TOKEN"
-        value_source {
-          secret_key_ref {
-            secret  = var.twin_worker_token_secret_id
-            version = "latest"
+      dynamic "env" {
+        for_each = var.twin_worker_url == "" ? [] : [var.twin_worker_token_secret_id]
+        content {
+          name = "TWIN_WORKER_TOKEN"
+          value_source {
+            secret_key_ref {
+              secret  = env.value
+              version = "latest"
+            }
           }
         }
       }
@@ -162,6 +174,15 @@ resource "google_cloud_run_v2_service" "app" {
       env {
         name  = "TRYON_API_URL"
         value = "http://127.0.0.1:8000"
+      }
+
+      # Extra plain settings for one environment only (none in dev).
+      dynamic "env" {
+        for_each = var.web_extra_env
+        content {
+          name  = env.key
+          value = env.value
+        }
       }
 
       depends_on = ["tryon"]
@@ -186,17 +207,23 @@ resource "google_cloud_run_v2_service" "app" {
         value = "8000"
       }
 
-      env {
-        name  = "ML1_API_URL"
-        value = var.twin_worker_url
+      dynamic "env" {
+        for_each = var.twin_worker_url == "" ? [] : [var.twin_worker_url]
+        content {
+          name  = "ML1_API_URL"
+          value = env.value
+        }
       }
 
-      env {
-        name = "ML1_API_TOKEN"
-        value_source {
-          secret_key_ref {
-            secret  = var.twin_worker_token_secret_id
-            version = "latest"
+      dynamic "env" {
+        for_each = var.twin_worker_url == "" ? [] : [var.twin_worker_token_secret_id]
+        content {
+          name = "ML1_API_TOKEN"
+          value_source {
+            secret_key_ref {
+              secret  = env.value
+              version = "latest"
+            }
           }
         }
       }
@@ -244,7 +271,7 @@ resource "google_cloud_run_v2_service" "app" {
   ]
 }
 
-# Anyone can open the dev site (no custom domain needed).
+# Anyone can open the site (no custom domain needed).
 resource "google_cloud_run_v2_service_iam_member" "public" {
   name     = google_cloud_run_v2_service.app.name
   location = google_cloud_run_v2_service.app.location
