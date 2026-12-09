@@ -1,16 +1,31 @@
 # The prod environment. It reuses the dev modules and runs in the same Google Cloud
-# project as dev (the separate prod project is not available to the team), with its
-# own runtime account, secrets, buckets and subnet. The app code is built and rolled
-# out by the prod repository's Cloud Build trigger; Terraform owns the settings.
+# project as dev (the separate prod project is not available to the team). Prod has
+# its own Cloud Run service, runtime account and subnet.
 #
-# Not managed here: the Firestore database (shared with dev; the app reads only a
-# project ID) and the GPU worker VM (shared with dev, created outside Terraform).
+# Prod uses dev's data: the Firestore database (the app reads only a project ID, so
+# it cannot be split), and with it dev's secrets and buckets. Splitting only the
+# buckets would leave accounts in the shared database pointing at photos and avatars
+# in the other environment's bucket, and deleting an account on one site would leave
+# its files behind in the other. Dev's Terraform owns those secrets and buckets; prod
+# only gets read and write access to them.
+#
+# Not managed here: the database, dev's secrets and buckets (dev's Terraform), and
+# the GPU worker VM (shared with dev, created outside Terraform).
 #
 # One-time step after the first apply, by a project Owner (project-wide roles are
 # not granted by the pipeline, the same as for dev in infra/bootstrap):
 #   gcloud projects add-iam-policy-binding digital-twin-clothing \
 #     --member=serviceAccount:web-app-prod@digital-twin-clothing.iam.gserviceaccount.com \
 #     --role=roles/datastore.user
+
+locals {
+  # Owned by infra/environments/dev.
+  auth_secret_id                 = "auth-secret-dev"
+  resend_api_key_secret_id       = "resend-api-key-dev"
+  google_client_secret_secret_id = "google-oauth-client-secret-dev"
+  app_bucket                     = "${var.project_id}-dev-app-storage"
+  tryon_bucket                   = "${var.project_id}-dev-tryon-data"
+}
 
 data "google_compute_network" "shared" {
   name = var.network_name
@@ -51,11 +66,11 @@ module "app" {
   network_name       = data.google_compute_network.shared.name
   subnet_name        = google_compute_subnetwork.prod.name
   initial_image      = var.initial_image
-  auth_secret_id     = google_secret_manager_secret.auth_secret.secret_id
+  auth_secret_id     = local.auth_secret_id
   readable_secret_ids = [
-    google_secret_manager_secret.auth_secret.secret_id,
-    google_secret_manager_secret.resend_api_key.secret_id,
-    google_secret_manager_secret.google_client_secret.secret_id,
+    local.auth_secret_id,
+    local.resend_api_key_secret_id,
+    local.google_client_secret_secret_id,
     var.twin_worker_token_secret_id,
   ]
 
@@ -63,39 +78,17 @@ module "app" {
   twin_worker_url             = var.gpu_worker_enabled ? var.twin_worker_url : ""
   twin_worker_token_secret_id = var.twin_worker_token_secret_id
   tryon_initial_image         = var.tryon_initial_image
-  tryon_bucket                = google_storage_bucket.tryon_data.name
+  tryon_bucket                = local.tryon_bucket
 
   project_id               = var.project_id
-  storage_bucket           = google_storage_bucket.app_storage.name
+  storage_bucket           = local.app_bucket
   site_url                 = var.site_url
-  resend_api_key_secret_id = google_secret_manager_secret.resend_api_key.secret_id
+  resend_api_key_secret_id = local.resend_api_key_secret_id
 
   google_client_id               = var.google_client_id
-  google_client_secret_secret_id = google_secret_manager_secret.google_client_secret.secret_id
+  google_client_secret_secret_id = local.google_client_secret_secret_id
 
   web_extra_env = {
     COMMIT_SHA = var.commit_sha
   }
-
-  # The app must not start before its secrets have a value.
-  depends_on = [
-    google_secret_manager_secret_version.auth_secret,
-    google_secret_manager_secret_version.resend_api_key,
-    google_secret_manager_secret_version.google_client_secret,
-  ]
-}
-
-# Private storage for photos (web app) and avatars (try-on service), separate from dev.
-resource "google_storage_bucket" "app_storage" {
-  name                        = "${var.project_id}-${var.environment}-app-storage"
-  location                    = upper(var.region)
-  uniform_bucket_level_access = true
-  public_access_prevention    = "enforced"
-}
-
-resource "google_storage_bucket" "tryon_data" {
-  name                        = "${var.project_id}-${var.environment}-tryon-data"
-  location                    = upper(var.region)
-  uniform_bucket_level_access = true
-  public_access_prevention    = "enforced"
 }

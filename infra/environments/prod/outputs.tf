@@ -4,11 +4,11 @@ output "site_url" {
 }
 
 output "app_bucket" {
-  value = google_storage_bucket.app_storage.name
+  value = local.app_bucket
 }
 
 output "tryon_bucket" {
-  value = google_storage_bucket.tryon_data.name
+  value = local.tryon_bucket
 }
 
 output "gpu_worker_enabled" {
