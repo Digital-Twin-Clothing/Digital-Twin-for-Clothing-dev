@@ -1,0 +1,6 @@
+200 {"avatarId":"user_86361ee2-f086-468b-bb2f-e413b668de8e","avatarStatus":"ready","measurementsCm":{"height":175,"chest":103.5,"waist":88.7,"hi
+200 {"avatarId":"user_86361ee2-f086-468b-bb2f-e413b668de8e","avatarStatus":"ready","measurementsCm":{"height":175,"chest":103.5,"waist":88.7,"hi
+200 {"avatarId":"user_86361ee2-f086-468b-bb2f-e413b668de8e","avatarStatus":"ready","measurementsCm":{"height":175,"chest":103.5,"waist":88.7,"hi
+200 {"avatarId":"user_86361ee2-f086-468b-bb2f-e413b668de8e","avatarStatus":"ready","measurementsCm":{"height":175,"chest":103.5,"waist":88.7,"hi
+200 {"avatarId":"user_86361ee2-f086-468b-bb2f-e413b668de8e","avatarStatus":"ready","measurementsCm":{"height":175,"chest":103.5,"waist":88.7,"hi
+200 {"avatarId":"user_86361ee2-f086-468b-bb2f-e413b668de8e","avatarStatus":"ready","measurementsCm":{"height":175,"chest":103.5,"waist":88.7,"hi

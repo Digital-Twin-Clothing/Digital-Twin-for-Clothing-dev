@@ -1,0 +1,28 @@
+User id 86361ee2-f086-468b-bb2f-e413b668de8e
+Records before: User User::qa.av.1796341518208@example.test
+  AvatarPhotos AvatarPhotos::86361ee2-f086-468b-bb2f-e413b668de8e
+  BodyProfile BodyProfile::86361ee2-f086-468b-bb2f-e413b668de8e
+Files before: .local-data/datastore.json (contains it)
+  .local-data/storage/avatars/86361ee2-f086-468b-bb2f-e413b668de8e
+  .local-data/storage/avatars/86361ee2-f086-468b-bb2f-e413b668de8e/back.png
+  .local-data/storage/avatars/86361ee2-f086-468b-bb2f-e413b668de8e/back.png.meta.json
+  .local-data/storage/avatars/86361ee2-f086-468b-bb2f-e413b668de8e/front.jpg
+  .local-data/storage/avatars/86361ee2-f086-468b-bb2f-e413b668de8e/front.jpg.meta.json
+  .local-data/storage/avatars/86361ee2-f086-468b-bb2f-e413b668de8e/left.webp
+  .local-data/storage/avatars/86361ee2-f086-468b-bb2f-e413b668de8e/left.webp.meta.json
+  .local-data/storage/avatars/86361ee2-f086-468b-bb2f-e413b668de8e/right.jpg
+  .local-data/storage/avatars/86361ee2-f086-468b-bb2f-e413b668de8e/right.jpg.meta.json
+  tryon-service/fitted_outputs/fit_user_86361ee2-f086-468b-bb2f-e413b668de8e_classic-pique-polo_M.glb
+  tryon-service/fitted_outputs/user_avatars/user_86361ee2-f086-468b-bb2f-e413b668de8e.glb
+  tryon-service/fitted_outputs/user_avatars/user_86361ee2-f086-468b-bb2f-e413b668de8e.glb (contains it)
+  tryon-service/fitted_outputs/user_avatars/user_86361ee2-f086-468b-bb2f-e413b668de8e.json
+  tryon-service/fitted_outputs/user_avatars/user_86361ee2-f086-468b-bb2f-e413b668de8e.json (contains it)
+  tryon-service/fitted_outputs/user_avatars/user_86361ee2-f086-468b-bb2f-e413b668de8e.obj
+
+Records after: BodyProfile BodyProfile::86361ee2-f086-468b-bb2f-e413b668de8e
+Files after: .local-data/datastore.json (contains it)
+  .local-data/storage/avatars/86361ee2-f086-468b-bb2f-e413b668de8e
+
+Database excerpt after deletion:
+  "BodyProfile::86361ee2-f086-468b-bb2f-e413b668de8e": {
+BodyProfile::86361ee2-f086-468b-bb2f-e413b668de8e {"chestCm": 100, "waistCm": 85, "hipCm": 98, "bodyType": "male", "updatedAt": {"__isoDate": "2026-12-03T23:48:35.630Z"}}

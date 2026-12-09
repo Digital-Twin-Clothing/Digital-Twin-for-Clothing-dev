@@ -1,0 +1,24 @@
+....                                                                     [100%]
+=============================== warnings summary ===============================
+backend_tryon/api_router.py:48
+  <app-checkout>/tryon-service/backend_tryon/api_router.py:48: PydanticDeprecatedSince20: Using extra keyword arguments on `Field` is deprecated and will be removed. Use `json_schema_extra` instead. (Extra keys: 'example'). Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    avatar_id: str = Field(..., example="user_123")
+
+backend_tryon/api_router.py:49
+  <app-checkout>/tryon-service/backend_tryon/api_router.py:49: PydanticDeprecatedSince20: Using extra keyword arguments on `Field` is deprecated and will be removed. Use `json_schema_extra` instead. (Extra keys: 'example'). Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    height_cm: float = Field(..., ge=100.0, le=250.0, example=175.0)
+
+backend_tryon/api_router.py:58
+  <app-checkout>/tryon-service/backend_tryon/api_router.py:58: PydanticDeprecatedSince20: Using extra keyword arguments on `Field` is deprecated and will be removed. Use `json_schema_extra` instead. (Extra keys: 'example'). Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    avatar_id: str = Field(..., example="user_base_body")
+
+backend_tryon/api_router.py:59
+  <app-checkout>/tryon-service/backend_tryon/api_router.py:59: PydanticDeprecatedSince20: Using extra keyword arguments on `Field` is deprecated and will be removed. Use `json_schema_extra` instead. (Extra keys: 'example'). Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    garment_id: str = Field(..., example="classic-crew-tshirt")
+
+backend_tryon/api_router.py:60
+  <app-checkout>/tryon-service/backend_tryon/api_router.py:60: PydanticDeprecatedSince20: Using extra keyword arguments on `Field` is deprecated and will be removed. Use `json_schema_extra` instead. (Extra keys: 'example'). Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    size: str = Field(..., example="M")
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+4 passed, 5 warnings in 0.91s

@@ -1,0 +1,257 @@
+{
+  "QA-ACC-01": {
+    "result": "Pass",
+    "actual": "Page: \"Check your email\" shown; link printed in terminal: true",
+    "at": "2026-12-03T23:39:40.747Z"
+  },
+  "QA-ACC-02": {
+    "result": "Pass",
+    "actual": "empty name \u2192 400 {\"error\":\"Missing required fields\"}; \"abc@\" \u2192 400 {\"error\":\"Invalid email format\"}; browser also flags \"abc@\" invalid: true; mismatch \u2192 \"Passwords do not match\" shown: true; no account created: true",
+    "at": "2026-12-03T23:39:43.583Z"
+  },
+  "QA-ACC-03": {
+    "result": "Pass",
+    "actual": "7 chars \u2192 400 {\"error\":\"Password must be at least 8 characters long\"}; 8 chars \u2192 201, link printed: true. (Browser minLength=8 also blocks 7 in the form.)",
+    "at": "2026-12-03T23:39:43.934Z"
+  },
+  "QA-ACC-07": {
+    "result": "Pass",
+    "actual": "Message: \"Please verify your email first. Check your inbox for the link.\"; /dashboard then goes to /login?callbackUrl=%2Fdashboard",
+    "at": "2026-12-03T23:39:46.851Z"
+  },
+  "QA-ACC-04": {
+    "result": "Pass",
+    "actual": "1st open \u2192 /login?verified=1 \"Email verified. You can sign in now.\"; 2nd open \u2192 /login?verify_error=1 \"That verification link is invalid or expired. Sign up again to get a new one.\"",
+    "at": "2026-12-03T23:39:47.447Z"
+  },
+  "QA-ACC-05": {
+    "result": "Pass",
+    "actual": "token=abc \u2192 /login?verify_error=1; tampered link \u2192 /login?verify_error=1; account still unverified (sign-in still asks to verify): true",
+    "at": "2026-12-03T23:39:50.508Z"
+  },
+  "QA-ACC-06": {
+    "result": "Pass",
+    "actual": "verified email \u2192 400 {\"error\":\"User already exists\"} (reveals the email is registered: see DEF-09); unverified email \u2192 201, new link printed: true; occurrences of that email in the database: 4",
+    "at": "2026-12-03T23:39:50.695Z"
+  },
+  "QA-ACC-08": {
+    "result": "Pass",
+    "actual": "signed in \u2192 /dashboard, name shown: true; \"Sign out\" (top navigation) then /dashboard \u2192 /login?callbackUrl=%2Fdashboard",
+    "at": "2026-12-03T23:40:59.655Z"
+  },
+  "QA-ACC-09": {
+    "result": "Pass",
+    "actual": "wrong password \u2192 \"Invalid email or password\"; unknown email \u2192 \"Invalid email or password\"",
+    "at": "2026-12-03T23:41:05.140Z"
+  },
+  "QA-ACC-10": {
+    "result": "Pass",
+    "actual": "\"  QA.TESTER1B.1796341251276@EXAMPLE.TEST  \" \u2192 /dashboard",
+    "at": "2026-12-03T23:41:08.008Z"
+  },
+  "QA-SEC-02": {
+    "result": "Pass",
+    "actual": "signed in: /login \u2192 /; /signup \u2192 /",
+    "at": "2026-12-03T23:41:08.351Z"
+  },
+  "QA-SEC-07": {
+    "result": "Pass",
+    "actual": "plain password found in database: false; plain tokens found: 0 of 9 printed; bcrypt hashes present: true",
+    "at": "2026-12-03T23:41:08.352Z"
+  },
+  "QA-SEC-01": {
+    "result": "Fail",
+    "actual": "Redirect works: signed out, /dashboard, /profile and /create-avatar each go to /login?callbackUrl=<page>. But after signing in, the user lands on / instead of the page they asked for (/profile). Cause: src/app/login/page.tsx:51 always calls router.push(\"/\") and ignores callbackUrl. DEF-14.",
+    "at": "2026-12-03T23:53:29.174Z"
+  },
+  "QA-SEC-03": {
+    "result": "Pass",
+    "actual": "GET /api/avatar-photos/front \u2192 401; POST /api/avatar-photos \u2192 401; DELETE /api/avatar-photos \u2192 401; GET /api/avatar-reconstruct \u2192 401; PUT /api/measurements \u2192 401; DELETE /api/account \u2192 401",
+    "at": "2026-12-03T23:41:15.740Z"
+  },
+  "QA-AV-01": {
+    "result": "Pass",
+    "actual": "100 cm \u2192 submit enabled; 250 cm \u2192 submit enabled; 99.9 cm \u2192 submit disabled; 250.1 cm \u2192 submit disabled",
+    "at": "2026-12-03T23:45:24.306Z"
+  },
+  "QA-AV-07": {
+    "result": "Pass",
+    "actual": "0 photos, no height: disabled; 1 photos: disabled; 2 photos: disabled; 3 photos: disabled; 4 photos: disabled; 4 photos, no height: disabled; 4 photos + 175 cm: enabled",
+    "at": "2026-12-03T23:45:24.338Z"
+  },
+  "QA-AV-02": {
+    "result": "Pass",
+    "actual": "5 ft 9 in \u2192 submit enabled; 5 ft 12 in \u2192 submit disabled; 3 ft 3 in \u2192 submit disabled; 8 ft 3 in \u2192 submit disabled; 5 ft (empty) in \u2192 submit enabled; inputs found: Height, feet / Height, inches",
+    "at": "2026-12-03T23:45:24.568Z"
+  },
+  "QA-AV-05": {
+    "result": "Pass",
+    "actual": "file picker accepts: image/jpeg,image/png,image/webp; PDF forced in \u2192 message \"Please upload a JPG, PNG or WebP image\"",
+    "at": "2026-12-03T23:45:25.985Z"
+  },
+  "QA-AV-06": {
+    "result": "Pass",
+    "actual": "page: 10,485,760 bytes \u2192 accepted (\"1 of 4 added\", no error); 10,485,761 bytes \u2192 refused, \"Image size must be less than 10MB\", still \"1 of 4 added\". Server: 10,485,760 bytes \u2192 200 {\"message\":\"Photo uploaded\",\"avatar\":null}; 10,485,761 bytes \u2192 400 {\"error\":\"front: image must be under 10MB\"}. Screenshot QA-AV-06.jpg",
+    "at": "2026-12-03T23:46:41.697Z"
+  },
+  "QA-AV-08": {
+    "result": "Pass",
+    "actual": "photo added \u2192 \"1 of 4\"; \u00d7 (Remove photo) \u2192 \"0 of 4\"; new photo chosen \u2192 \"1 of 4\"",
+    "at": "2026-12-03T23:46:43.941Z"
+  },
+  "QA-AV-04": {
+    "result": "Pass",
+    "actual": "4 uploads \u2192 statuses 200,200,200,200; files stored: [[\"back.jpg\",\"front.jpg\",\"left.webp\",\"right.jpg\"]]; record status \"uploaded\": true; page after submit: /create-avatar",
+    "at": "2026-12-03T23:45:38.693Z"
+  },
+  "QA-AV-09": {
+    "result": "Pass",
+    "actual": "After submitting, the build status is returned every 4 s and the profile shows it in plain words. Locally (no GPU worker) the status is \"ready\" with the note \"A stand-in body scaled to your height, not built from your photos.\" Height 175 cm and estimated girths are shown. Screenshot QA-AV-09-profile.jpg",
+    "at": "2026-12-03T23:46:51.559Z"
+  },
+  "QA-AV-10": {
+    "result": "Pass",
+    "actual": "after refresh: 200 {\"avatarId\":\"user_86361ee2-f086-468b-bb2f-e413b668de8e\",\"avatarStatus\":\"ready\",\"measurementsCm\":{\"height\":175,\"chest\":103.5,\"waist\":88.7,\"hi",
+    "at": "2026-12-03T23:46:16.168Z"
+  },
+  "QA-AV-03": {
+    "result": "Pass",
+    "actual": "heightCm=300 sent directly \u2192 400 {\"error\":\"Enter your height between 100 and 250 cm\"}",
+    "at": "2026-12-03T23:46:16.309Z"
+  },
+  "QA-PRF-01": {
+    "result": "Pass",
+    "actual": "Form is hidden in the UI on purpose (src/app/profile/page.tsx:80), so tested through the API: PUT chest 100 / waist 85 / hips 98 / male \u2192 200 {\"message\":\"Saved\",\"measurements\":{\"chestCm\":100,\"waistCm\":85,\"hipCm\":98,\"bodyType\":\"male\"}}; stored in BodyProfile: true",
+    "at": "2026-12-03T23:47:25.102Z"
+  },
+  "QA-PRF-02": {
+    "result": "Pass",
+    "actual": "API: chestCm=59.9 \u2192 400 Chest must be between 60 and 180 cm; chestCm=60 \u2192 200; chestCm=180 \u2192 200; chestCm=180.1 \u2192 400 Chest must be between 60 and 180 cm; waistCm=44.9 \u2192 400 Waist must be between 45 and 170 cm; waistCm=45 \u2192 200; waistCm=170 \u2192 200; waistCm=170.1 \u2192 400 Waist must be between 45 and 170 cm; hipCm=59.9 \u2192 400 Hips must be between 60 and 180 cm; hipCm=60 \u2192 200; hipCm=180 \u2192 200; hipCm=180.1 \u2192 400 Hips must be between 60 and 180 cm; chestCm=abc \u2192 400 Chest must be between 60 and 180 cm; bodyType=other \u2192 400",
+    "at": "2026-12-03T23:47:25.630Z"
+  },
+  "QA-PRF-03": {
+    "result": "Not applicable",
+    "actual": "The warning is shown only in the measurements form, which is hidden in this build. The warning logic itself passes its dev unit tests (measurements.test.ts, measurementWarnings).",
+    "at": "2026-12-03T23:47:25.631Z"
+  },
+  "QA-SHP-01": {
+    "result": "Pass",
+    "actual": "\"21 items\" shown, 21 prices; images loaded 21/21; console errors: 0. Products come live from aimeleondore.com (run 2026-12-03T23:48Z)",
+    "at": "2026-12-03T23:48:28.004Z"
+  },
+  "QA-SHP-02": {
+    "result": "Pass",
+    "actual": "ALD / New Balance SONNY NY Logo Hoodie: price $190.00, images 5, description true, size buttons [XS S M L XL XXL], in stock: XS, S, M, L, XL, XXL | ALD / Porsche Performance Fleece Sweatpant: price $300.00, images 5, description true, size buttons [S M L XL], in stock: S, M, L, XL | ALD / Porsche Long-Sleeve Apex Tee: price $150.00, images 5, description true, size buttons [XL], in stock: XL",
+    "at": "2026-12-03T23:48:31.678Z"
+  },
+  "QA-SHP-03": {
+    "result": "Pass",
+    "actual": "Hoodie: chest 100 cm \u2192 M (\"Based on your chest 39.4\u2033 (100 cm)\"), chest 120 cm \u2192 XXL. Sweatpant: waist 85/hips 98 \u2192 L; waist 100/hips 112 \u2192 no size, with the note \"Your size is not available. Our largest is XL, and it will fit tight.\" Larger measurements gave equal or larger sizes. Observation: the \"Edit\" link next to the basis goes to /profile#measurements, which does not exist (DEF-15).",
+    "at": "2026-12-03T23:48:53.179Z"
+  },
+  "QA-SHP-04": {
+    "result": "Pass",
+    "actual": "User with no measurements: no size is invented; the page says \"Add your measurements to see which size should fit you.\" Observation: the user has no way to add them, because the form is hidden (DEF-15).",
+    "at": "2026-12-03T23:48:53.181Z"
+  },
+  "QA-TRY-01": {
+    "result": "Partial",
+    "actual": "Try-on engine (through the app's /api/tryon proxy) works on all three preset avatars: avatar_slim: fit 200, fitted 3D file 200 <model/gltf-binary, 430340 bytes>, garment points left inside body: 0; avatar_athletic: fit 200, fitted 3D file 200 <model/gltf-binary, 430340 bytes>, garment points left inside body: 0; avatar_plus: fit 200, fitted 3D file 200 <model/gltf-binary, 430340 bytes>, garment points left inside body: 0. Browser view not testable here: the try-on pages require a body built by the GPU worker and show \"Your 3D body comes first\" (screenshot tryon-page.jpg). Re-test the view after the GPU test.",
+    "at": "2026-12-03T23:53:42.745Z"
+  },
+  "QA-TRY-02": {
+    "result": "Partial",
+    "actual": "Engine: shirt chest size grows with size: S 85.7 cm (too_tight), M 93.2 cm (too_tight), L 101.6 cm (too_tight), XL 110 cm (good). Browser view blocked as in QA-TRY-01.",
+    "at": "2026-12-03T23:53:43.884Z"
+  },
+  "QA-TRY-03": {
+    "result": "Partial",
+    "actual": "Engine: blazer \u2192 200, scored regions chest/waist/shoulders; jeans \u2192 200, scored regions waist/hips; points left inside body: 0/0. Placement on the body is visual and needs the browser view (blocked).",
+    "at": "2026-12-03T23:53:44.070Z"
+  },
+  "QA-TRY-04": {
+    "result": "Partial",
+    "actual": "Engine: plus avatar, polo S \u2192 score 0, chest too_tight, recommended XL; XL \u2192 score 79, chest loose; heat-map 3D file fitted_outputs/fit_avatar_plus_classic-pique-polo_S_heatmap.glb \u2192 200 <model/gltf-binary, 479364 bytes>. Colours on screen need the browser view (blocked).",
+    "at": "2026-12-03T23:53:44.365Z"
+  },
+  "QA-SEC-04": {
+    "result": "Pass",
+    "actual": "A reads own avatar user_86361ee2\u2026 \u2192 200; B reads A's avatar \u2192 403 {\"error\":\"Forbidden\"}; signed out \u2192 401 {\"error\":\"Not signed in\"}; B's avatar list contains A's: false",
+    "at": "2026-12-03T23:50:51.649Z"
+  },
+  "QA-SEC-05": {
+    "result": "Pass",
+    "actual": "A's fit file fitted_outputs/fit_user_86361ee2-f086-468b-bb2f-e413b668de8e_classic-pique-polo_M.glb \u2192 A 200; B 403; signed out 401. B runs a fit on A's avatar \u2192 403 {\"error\":\"Forbidden\"}",
+    "at": "2026-12-03T23:50:52.096Z"
+  },
+  "QA-SEC-06": {
+    "result": "Pass",
+    "actual": "/api/tryon/static/catalog/../../server.py \u2192 404 {\"error\":\"Not found\"}; /api/tryon/static/%2e%2e/server.py \u2192 404 {\"error\":\"Not found\"}; /api/tryon/static/catalog/%2e%2e/%2e%2e/server.py \u2192 404 {\"error\":\"Not found\"}; /api/tryon/static/secrets.txt \u2192 400 {\"error\":\"Invalid try-on path\"}; /api/tryon/unknown \u2192 404 {\"error\":\"Not found\"}",
+    "at": "2026-12-03T23:50:52.308Z"
+  },
+  "QA-CRT-01": {
+    "result": "Pass",
+    "actual": "M added twice + L once \u2192 [\"Size M $380.00 \u2212 2\",\"Size L $190.00 \u2212 1\"] (3 items, header 3); M quantity 2\u21920 with \"\u2212\" \u2192 [\"Size L $190.00 \u2212 1\"] (1 item, header 1); \"Remove\" on L \u2192 0 lines",
+    "at": "2026-12-03T23:51:32.195Z"
+  },
+  "QA-CRT-02": {
+    "result": "Pass",
+    "actual": "hoodie $190 + sweatpant $300 + tee $150 \u2192 subtotal $640.00 (3 items); after refresh \u2192 $640.00, same lines: true. Checkout is a placeholder (\"Checkout is not connected yet\").",
+    "at": "2026-12-03T23:51:39.955Z"
+  },
+  "QA-SMK-02": {
+    "result": "Pass",
+    "actual": "landing page rendered (1842 characters of text); console errors: 0",
+    "at": "2026-12-03T23:51:41.253Z"
+  },
+  "QA-SMK-03": {
+    "result": "Pass",
+    "actual": "links on the landing page: / 200, /try-on 200, /shop 200, /cart 200, /login 200, /signup 200, /create-avatar 200, /try-on?item=softwear-smartshirttop&size=M 200, /try-on?item=softwear-soccertee 200, /try-on?item=softwear-woolvesttop 200, /try-on?item=softwear-regenttrenchcoat 200, /try-on?item=softwear-atldress 200, /profile 200; phone width 390 px: horizontal overflow 0px, visible links / /login /signup /create-avatar /try-on /try-on?item=softwear-smartshirttop&size=M /shop /try-on?item=softwear-soccertee /try-on?item=softwear-woolvesttop /try-on?item=softwear-regenttrenchcoat /try-on?item=softwear-atldress /profile. Layout checked by screenshot QA-SMK-03-phone.jpg",
+    "at": "2026-12-03T23:51:43.274Z"
+  },
+  "QA-PRV-01": {
+    "result": "Pass",
+    "actual": "\"Delete photos & 3D avatar\" removed the 4 photos, the AvatarPhotos record, the 3D avatar (.obj/.glb/.json) and the fitted garment file; the account still works. Only an empty local folder named with the user id is left (local storage only; Cloud Storage has no empty folders). Screenshot QA-PRV-01.jpg",
+    "at": "2026-12-03T23:53:08.638Z"
+  },
+  "QA-PRV-02": {
+    "result": "Pass",
+    "actual": "after \"Delete my account & all data\": page /, /dashboard \u2192 /login?callbackUrl=%2Fdashboard; signing in again \u2192 \"Invalid email or password\"",
+    "at": "2026-12-03T23:52:58.043Z"
+  },
+  "QA-PRV-03": {
+    "result": "Fail",
+    "actual": "DEF-01 confirmed. Before deletion the user had User, AvatarPhotos and BodyProfile records plus 15 files. After \"Delete my account & all data\", all files and the User and AvatarPhotos records are gone, but the BodyProfile record (chest 100, waist 85, hips 98, body type male) is still in the database. Evidence: QA-PRV-03-leftovers.txt",
+    "at": "2026-12-03T23:53:08.640Z"
+  },
+  "QA-SMK-01": {
+    "result": "Pass",
+    "actual": "GET /api/health \u2192 200 {\"status\":\"ok\",\"commit\":\"local\",\"environment\":\"local\"}, header cache-control: no-store. Try-on service health through the app (/api/tryon/health) \u2192 {\"status\":\"ok\"}.",
+    "at": "2026-12-03T23:53:29.172Z"
+  },
+  "QA-ML-01": {
+    "result": "Not run",
+    "actual": "Needs the GPU worker environment (PyTorch, SMPL-X, CameraHMR models); planned on a free Colab/Kaggle GPU. The same checks pass at unit level with the model stubbed (ml1/tests/test_api.py: token, height, file type, 10 MB, idempotency key).",
+    "at": "2026-12-03T23:53:29.175Z"
+  },
+  "QA-ML-02": {
+    "result": "Not run",
+    "actual": "Needs the GPU worker environment (PyTorch, SMPL-X, CameraHMR models); planned on a free Colab/Kaggle GPU.",
+    "at": "2026-12-03T23:53:29.175Z"
+  },
+  "QA-ML-03": {
+    "result": "Not run",
+    "actual": "Needs the GPU worker environment (PyTorch, SMPL-X, CameraHMR models); planned on a free Colab/Kaggle GPU.",
+    "at": "2026-12-03T23:53:29.176Z"
+  },
+  "QA-ML-04": {
+    "result": "Not run",
+    "actual": "Needs the GPU worker environment (PyTorch, SMPL-X, CameraHMR models); planned on a free Colab/Kaggle GPU. The same checks pass at unit level with the model stubbed (ml1/tests/test_api.py: token, height, file type, 10 MB, idempotency key).",
+    "at": "2026-12-03T23:53:29.176Z"
+  },
+  "QA-ML-05": {
+    "result": "Not run",
+    "actual": "Needs the GPU worker environment (PyTorch, SMPL-X, CameraHMR models); planned on a free Colab/Kaggle GPU.",
+    "at": "2026-12-03T23:53:29.177Z"
+  }
+}

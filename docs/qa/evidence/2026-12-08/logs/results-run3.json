@@ -1,0 +1,232 @@
+{
+  "QA-ACC-01": {
+    "result": "Pass",
+    "actual": "Page: \"Check your email\" shown; link printed in terminal: true",
+    "at": "2026-12-08T22:43:21.677Z"
+  },
+  "QA-ACC-02": {
+    "result": "Pass",
+    "actual": "empty name → 400 {\"error\":\"Missing required fields\"}; \"abc@\" → 400 {\"error\":\"Invalid email format\"}; browser also flags \"abc@\" invalid: true; mismatch → \"Passwords do not match\" shown: true; no account created: true",
+    "at": "2026-12-08T22:43:24.878Z"
+  },
+  "QA-ACC-03": {
+    "result": "Pass",
+    "actual": "7 chars → 400 {\"error\":\"Password must be at least 8 characters long\"}; 8 chars → 201, link printed: true. (Browser minLength=8 also blocks 7 in the form.)",
+    "at": "2026-12-08T22:43:25.319Z"
+  },
+  "QA-ACC-07": {
+    "result": "Pass",
+    "actual": "Message: \"Please verify your email first. Check your inbox for the link.\"; /dashboard then goes to /login?callbackUrl=%2Fdashboard",
+    "at": "2026-12-08T22:43:28.854Z"
+  },
+  "QA-ACC-04": {
+    "result": "Pass",
+    "actual": "1st open → /login?verified=1 \"Email verified. You can sign in now.\"; 2nd open → /login?verify_error=1 \"That verification link is invalid or expired. Sign up again to get a new one.\"",
+    "at": "2026-12-08T22:43:29.790Z"
+  },
+  "QA-ACC-05": {
+    "result": "Pass",
+    "actual": "token=abc → /login?verify_error=1; tampered link → /login?verify_error=1; account still unverified (sign-in still asks to verify): true",
+    "at": "2026-12-08T22:43:33.051Z"
+  },
+  "QA-ACC-06": {
+    "result": "Fail",
+    "actual": "existing verified email → 201 {\"message\":\"Check your email to verify your account.\",\"email\":\"…\"}; new email → 201 {\"message\":\"Check your email to verify your account.\",\"email\":\"…\",\"devVerificationUrl\":\"http://localhost:3000/api/auth/verify?token=e637c30f623fb646157777412b73729312879ca59601ffac7b9586a69dc2b72d\"}; identical: false; page for the existing email shows: \"Check your email\". DEF-09 re-test.",
+    "at": "2026-12-08T22:49:30.764Z"
+  },
+  "QA-ACC-08": {
+    "result": "Pass",
+    "actual": "signed in → /dashboard, name shown: true; \"Sign out\" (top navigation) then /dashboard → /login?callbackUrl=%2Fdashboard",
+    "at": "2026-12-08T22:44:16.941Z"
+  },
+  "QA-ACC-09": {
+    "result": "Pass",
+    "actual": "wrong password → \"Invalid email or password\"; unknown email → \"Invalid email or password\"",
+    "at": "2026-12-08T22:44:22.531Z"
+  },
+  "QA-ACC-10": {
+    "result": "Pass",
+    "actual": "\"  QA.TESTER1B.1796769848226@EXAMPLE.TEST  \" → /dashboard",
+    "at": "2026-12-08T22:44:25.467Z"
+  },
+  "QA-SEC-02": {
+    "result": "Pass",
+    "actual": "signed in: /login → /; /signup → /",
+    "at": "2026-12-08T22:44:25.805Z"
+  },
+  "QA-SEC-07": {
+    "result": "Pass",
+    "actual": "plain password found in database: false; plain tokens found: 0 of 9 printed; bcrypt hashes present: true",
+    "at": "2026-12-08T22:44:25.806Z"
+  },
+  "QA-SEC-01": {
+    "result": "Pass",
+    "actual": "/dashboard → /login?callbackUrl=%2Fdashboard; /profile → /login?callbackUrl=%2Fprofile; /create-avatar → /login?callbackUrl=%2Fcreate-avatar; after sign-in from /login?callbackUrl=/profile → /profile",
+    "at": "2026-12-08T22:44:30.001Z"
+  },
+  "QA-SEC-03": {
+    "result": "Pass",
+    "actual": "GET /api/avatar-photos/front → 401; POST /api/avatar-photos → 401; DELETE /api/avatar-photos → 401; GET /api/avatar-reconstruct → 401; PUT /api/measurements → 401; DELETE /api/account → 401",
+    "at": "2026-12-08T22:44:33.947Z"
+  },
+  "QA-AV-01": {
+    "result": "Pass",
+    "actual": "100 cm → submit enabled; 250 cm → submit enabled; 99.9 cm → submit disabled; 250.1 cm → submit disabled",
+    "at": "2026-12-08T22:44:40.988Z"
+  },
+  "QA-AV-07": {
+    "result": "Pass",
+    "actual": "0 photos, no height: disabled; 1 photos: disabled; 2 photos: disabled; 3 photos: disabled; 4 photos: disabled; 4 photos, no height: disabled; 4 photos + 175 cm: enabled",
+    "at": "2026-12-08T22:44:41.033Z"
+  },
+  "QA-AV-02": {
+    "result": "Pass",
+    "actual": "5 ft 9 in → submit enabled; 5 ft 12 in → submit disabled; 3 ft 3 in → submit disabled; 8 ft 3 in → submit disabled; 5 ft (empty) in → submit enabled; inputs found: Height, feet / Height, inches",
+    "at": "2026-12-08T22:44:41.331Z"
+  },
+  "QA-AV-05": {
+    "result": "Pass",
+    "actual": "file picker accepts: image/jpeg,image/png,image/webp; PDF forced in → message \"Please upload a JPG, PNG or WebP image\"",
+    "at": "2026-12-08T22:44:42.814Z"
+  },
+  "QA-AV-06": {
+    "result": "Pass",
+    "actual": "page: 10,485,760 bytes → accepted (\"1 of 4 added\", no error); 10,485,761 bytes → refused, \"Image size must be less than 10MB\", still \"1 of 4 added\". Server: 10,485,760 bytes → 200 {\"message\":\"Photo uploaded\",\"avatar\":null}; 10,485,761 bytes → 400 {\"error\":\"front: image must be under 10MB\"}. Screenshot QA-AV-06.png",
+    "at": "2026-12-08T22:45:42.123Z"
+  },
+  "QA-AV-08": {
+    "result": "Pass",
+    "actual": "photo added → \"1 of 4\"; × (Remove photo) → \"0 of 4\"; new photo chosen → \"1 of 4\"",
+    "at": "2026-12-08T22:45:44.404Z"
+  },
+  "QA-AV-04": {
+    "result": "Pass",
+    "actual": "4 uploads → statuses 200,200,200,200; files stored: [[\"back.png\",\"front.jpg\",\"left.webp\",\"right.jpg\"]]; record status \"uploaded\": true; page after submit: /create-avatar",
+    "at": "2026-12-08T22:44:55.819Z"
+  },
+  "QA-AV-09": {
+    "result": "Observation",
+    "actual": "build status API (every 4 s): 200 {\"avatarId\":\"user_e493df77-3456-4ba7-85b0-fdc4037a0805\",\"avatarStatus\":\"ready\",\"measurementsCm\":{\"height\":175,\"chest\":103.5,\"waist\":88.7,\"hi … last: 200 {\"avatarId\":\"user_e493df77-3456-4ba7-85b0-fdc4037a0805\",\"avatarStatus\":\"ready\",\"measurementsCm\":{\"height\":175,\"chest\":103.5,\"waist\":88.7,\"hi; profile page text: ← Back to home Your profile Drag to rotate ACCOUNT Name QA av Email qa.av.1796769874328@example.test Height 175 cm (5′ 9″) MEASUREMENTS A stand-in body scaled to your height, not built from your photos. Rebuild TORSO Chest 103.5 cm Waist 88.7 cm Hips 103.4 cm UPPER BODY Shoulders 45.3 cm LEGS Inseam 82.2 cm Try on clothes in 3D → Your measurements Used for size recommendations in the shop and for ",
+    "at": "2026-12-08T22:45:27.123Z"
+  },
+  "QA-AV-10": {
+    "result": "Pass",
+    "actual": "after refresh: 200 {\"avatarId\":\"user_e493df77-3456-4ba7-85b0-fdc4037a0805\",\"avatarStatus\":\"ready\",\"measurementsCm\":{\"height\":175,\"chest\":103.5,\"waist\":88.7,\"hi",
+    "at": "2026-12-08T22:45:33.580Z"
+  },
+  "QA-AV-03": {
+    "result": "Pass",
+    "actual": "heightCm=300 sent directly → 400 {\"error\":\"Enter your height between 100 and 250 cm\"}",
+    "at": "2026-12-08T22:45:33.646Z"
+  },
+  "QA-PRF-01": {
+    "result": "Pass",
+    "actual": "\"Add your measurements\" link on a product page: /profile#measurements → /profile#measurements; form shown: true; saved 100/85/98 cm in the form → \"Saved\": true; BodyProfile: {\"chestCm\":100,\"waistCm\":85,\"hipCm\":98,\"bodyType\":null,\"updatedAt\":{\"__isoDate\":\"2026-12-08T22:49:43.193Z\"}}; after reload the chest field shows 39.4. DEF-15 re-test.",
+    "at": "2026-12-08T22:49:46.976Z"
+  },
+  "QA-PRF-02": {
+    "result": "Pass",
+    "actual": "API: chestCm=59.9 → 400 Chest must be between 60 and 180 cm; chestCm=60 → 200; chestCm=180 → 200; chestCm=180.1 → 400 Chest must be between 60 and 180 cm; waistCm=44.9 → 400 Waist must be between 45 and 170 cm; waistCm=45 → 200; waistCm=170 → 200; waistCm=170.1 → 400 Waist must be between 45 and 170 cm; hipCm=59.9 → 400 Hips must be between 60 and 180 cm; hipCm=60 → 200; hipCm=180 → 200; hipCm=180.1 → 400 Hips must be between 60 and 180 cm; chestCm=abc → 400 Chest must be between 60 and 180 cm; bodyType=other → 400",
+    "at": "2026-12-08T22:45:48.838Z"
+  },
+  "QA-PRF-03": {
+    "result": "Pass",
+    "actual": "chest 70 / waist 100 / hips 98 cm → warning: \"Your chest is much smaller than your waist. Measure around the fullest part of your chest.\" (saving still allowed)",
+    "at": "2026-12-08T22:49:43.098Z"
+  },
+  "QA-SHP-01": {
+    "result": "Pass",
+    "actual": "\"20 items\" shown, 20 prices; images loaded 20/20; console errors: 0. Products come live from aimeleondore.com (run 2026-12-08T22:45Z)",
+    "at": "2026-12-08T22:45:58.909Z"
+  },
+  "QA-SHP-02": {
+    "result": "Fail",
+    "actual": "ALD / New Balance SONNY NY Logo Hoodie: price $190.00, images 5, description true, size buttons [XS S M L XL XXL], in stock: XS, S, M, L, XL, XXL | ALD / Porsche Performance Fleece Sweatpant: price $300.00, images 5, description true, size buttons [S M L XL], in stock: S, M, L, XL | undefined: price undefined, images 0, description false, size buttons [], in stock: undefined",
+    "at": "2026-12-08T22:46:04.184Z"
+  },
+  "QA-SHP-03": {
+    "result": "Fail",
+    "actual": "hoodie: chest 100 → M (\"Based on your chest 39.4″ (100 cm)\"), chest 120 → XXL; sweatpant: waist 85/hips 98 → L (\"Based on your waist 33.5″ (85 cm) and hips 38.6″ (98 cm)\"), waist 100/hips 112 → undefined. Snug/roomy note seen: \"Your size is not available. Our largest is XL, and it will fit tight.\"",
+    "at": "2026-12-08T22:46:08.647Z"
+  },
+  "QA-SHP-04": {
+    "result": "Pass",
+    "actual": "user with no measurements: \"Add your measurements to see which size should fit you. / XS / S / M\"",
+    "at": "2026-12-08T22:46:18.178Z"
+  },
+  "QA-SEC-04": {
+    "result": "Pass",
+    "actual": "A reads own avatar user_e493df77… → 200; B reads A's avatar → 403 {\"error\":\"Forbidden\"}; signed out → 401 {\"error\":\"Not signed in\"}; B's avatar list contains A's: false",
+    "at": "2026-12-08T22:46:29.052Z"
+  },
+  "QA-SEC-05": {
+    "result": "Pass",
+    "actual": "A's fit file fitted_outputs/fit_user_e493df77-3456-4ba7-85b0-fdc4037a0805_classic-pique-polo_M.glb → A 200; B 403; signed out 401. B runs a fit on A's avatar → 403 {\"error\":\"Forbidden\"}",
+    "at": "2026-12-08T22:46:29.527Z"
+  },
+  "QA-SEC-06": {
+    "result": "Pass",
+    "actual": "/api/tryon/static/catalog/../../server.py → 404 {\"error\":\"Not found\"}; /api/tryon/static/%2e%2e/server.py → 404 {\"error\":\"Not found\"}; /api/tryon/static/catalog/%2e%2e/%2e%2e/server.py → 404 {\"error\":\"Not found\"}; /api/tryon/static/secrets.txt → 400 {\"error\":\"Invalid try-on path\"}; /api/tryon/unknown → 404 {\"error\":\"Not found\"}",
+    "at": "2026-12-08T22:46:29.793Z"
+  },
+  "QA-CRT-01": {
+    "result": "Pass",
+    "actual": "M added twice + L once → [\"Size M $380.00 − 2\",\"Size L $190.00 − 1\"] (3 items, header 3); M quantity 2→0 with \"−\" → [\"Size L $190.00 − 1\"] (1 item, header 1); \"Remove\" on L → 0 lines",
+    "at": "2026-12-08T22:46:38.500Z"
+  },
+  "QA-PRV-01": {
+    "result": "Fail",
+    "actual": "before: 16 files/folders with the user's id (.local-data/datastore.json (contains it), .local-data/storage/avatars/bbcc622c-5fd0-4d60-abef-380db8b233de, .local-data/storage/avatars/bbcc622c-5fd0-4d60-abef-380db8b233de/back.png, .local-data/storage/avatars/bbcc622c-5fd0-4d60-abef-380db8b233de/back.png.meta.json, .local-data/storage/avatars/bbcc622c-5fd0-4d60-abef-380db8b233de/front.jpg, .local-data/storage/avatars/bbcc622c-5fd0-4d60-abef-380db8b233de/front.jpg.meta.json, .local-data/storage/avatars/bbcc622c-5fd0-4d60-abef-380db8b233de/left.webp, .local-data/storage/avatars/bbcc622c-5fd0-4d60-abef-380db8b233de/left.webp.meta.json, .local-data/storage/avatars/bbcc622c-5fd0-4d60-abef-380db8b233de/right.jpg, .local-data/storage/avatars/bbcc622c-5fd0-4d60-abef-380db8b233de/right.jpg.meta.json, tryon-service/fitted_outputs/fit_user_bbcc622c-5fd0-4d60-abef-380db8b233de_relaxed-denim-jeans_M.glb, tryon-service/fitted_outputs/user_avatars/user_bbcc622c-5fd0-4d60-abef-380db8b233de.glb, tryon-service/fitted_outputs/user_avatars/user_bbcc622c-5fd0-4d60-abef-380db8b233de.glb (contains it), tryon-service/fitted_outputs/user_avatars/user_bbcc622c-5fd0-4d60-abef-380db8b233de.json, tryon-service/fitted_outputs/user_avatars/user_bbcc622c-5fd0-4d60-abef-380db8b233de.json (contains it), tryon-service/fitted_outputs/user_avatars/user_bbcc622c-5fd0-4d60-abef-380db8b233de.obj); after \"Delete photos & 3D avatar\": .local-data/datastore.json (contains it), .local-data/storage/avatars/bbcc622c-5fd0-4d60-abef-380db8b233de; database records for the user now: User User::qa.prv.1796770033783@example.test; account still works: true",
+    "at": "2026-12-08T22:47:40.545Z"
+  },
+  "QA-PRV-02": {
+    "result": "Pass",
+    "actual": "after \"Delete my account & all data\": page /, /dashboard → /login?callbackUrl=%2Fdashboard; signing in again → \"Invalid email or password\"",
+    "at": "2026-12-08T22:47:57.397Z"
+  },
+  "QA-PRV-03": {
+    "result": "Pass",
+    "actual": "before deletion: records User User::qa.av.1796769874328@example.test, AvatarPhotos AvatarPhotos::e493df77-3456-4ba7-85b0-fdc4037a0805, BodyProfile BodyProfile::e493df77-3456-4ba7-85b0-fdc4037a0805; files 16. After deletion: records left none; files left .local-data/storage/avatars/e493df77-3456-4ba7-85b0-fdc4037a0805. Evidence: QA-PRV-03-leftovers.txt",
+    "at": "2026-12-08T22:47:59.410Z"
+  },
+  "QA-SMK-01": {
+    "result": "Pass",
+    "actual": "GET /api/health → 200 {\"status\":\"ok\",\"commit\":\"local\",\"environment\":\"local\"}, cache-control: no-store; /api/tryon/health → 200 {\"status\":\"ok\",\"service\":\"digital-twin-3d-tryon\"}",
+    "at": "2026-12-08T22:49:22.887Z"
+  },
+  "QA-CRT-02": {
+    "result": "Pass",
+    "actual": "2 products in the bag (/shop/ald-9531735212129, /shop/ald-9581530873953): Subtotal $1790.00; after refresh: Subtotal $1790.00. Checkout (new in dev PR #57): [{\"text\":\"Checkout\",\"href\":\"https://aimeleondore.com/products/ald-timberland-canvas-leather-barn-jacket\",\"target\":\"_blank\",\"rel\":\"noopener noreferrer\"}]. It opens the selling shop in a new tab; this app charges nothing.",
+    "at": "2026-12-08T22:49:54.813Z"
+  },
+  "QA-SMK-02": {
+    "result": "Pass",
+    "actual": "landing page rendered (1850 characters of text); console errors: 0",
+    "at": "2026-12-08T22:49:56.185Z"
+  },
+  "QA-SMK-03": {
+    "result": "Pass",
+    "actual": "links on the landing page: / 200, /try-on 200, /shop 200, /cart 200, /login 200, /signup 200, /create-avatar 307, /try-on?item=softwear-smartshirttop&size=M 200, /try-on?item=softwear-soccertee 200, /try-on?item=softwear-woolvesttop 200, /try-on?item=softwear-regenttrenchcoat 200, /try-on?item=softwear-atldress 200, /profile 307; phone width 390 px: horizontal overflow 0px",
+    "at": "2026-12-08T22:49:59.588Z"
+  },
+  "QA-TRY-01": {
+    "result": "Partial",
+    "actual": "Try-on engine (through the app's /api/tryon proxy) works on all three preset avatars: avatar_slim: fit 200, fitted 3D file 200 <model/gltf-binary, 430340 bytes>, garment points left inside body: 0; avatar_athletic: fit 200, fitted 3D file 200 <model/gltf-binary, 430340 bytes>, garment points left inside body: 0; avatar_plus: fit 200, fitted 3D file 200 <model/gltf-binary, 430340 bytes>, garment points left inside body: 0. Browser view not testable here: the try-on pages require a body built by the GPU worker and show \"Your 3D body comes first\" (screenshot tryon-page.png). Re-test the view after the GPU test.",
+    "at": "2026-12-08T22:50:03.997Z"
+  },
+  "QA-TRY-02": {
+    "result": "Partial",
+    "actual": "Engine: shirt chest size grows with size: S 85.7 cm (too_tight), M 93.2 cm (too_tight), L 101.6 cm (too_tight), XL 110 cm (good). Browser view blocked as in QA-TRY-01.",
+    "at": "2026-12-08T22:50:05.022Z"
+  },
+  "QA-TRY-03": {
+    "result": "Partial",
+    "actual": "Engine: blazer → 200, scored regions chest/waist/shoulders; jeans → 200, scored regions waist/hips; points left inside body: 0/0. Placement on the body is visual and needs the browser view (blocked).",
+    "at": "2026-12-08T22:50:05.238Z"
+  },
+  "QA-TRY-04": {
+    "result": "Partial",
+    "actual": "Engine: plus avatar, polo S → score 0, chest too_tight, recommended XL; XL → score 79, chest loose; heat-map 3D file fitted_outputs/fit_avatar_plus_classic-pique-polo_S_heatmap.glb → 200 <model/gltf-binary, 479364 bytes>. Colours on screen need the browser view (blocked).",
+    "at": "2026-12-08T22:50:05.599Z"
+  }
+}

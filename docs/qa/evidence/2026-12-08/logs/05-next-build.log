@@ -1,0 +1,51 @@
+
+> digital-twins-web@0.1.0 build
+> next build
+
+▲ Next.js 16.4.6 (Turbopack)
+✓ Running next.config.ts took 22ms
+- Experiments (use with caution):
+  · proxyClientMaxBodySize: "15mb"
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 7.6s
+  Running TypeScript ...
+  Finished TypeScript in 5.9s ...
+  Collecting page data using 3 workers ...
+  Generating static pages using 3 workers (0/16) ...
+  Generating static pages using 3 workers (4/16) 
+  Generating static pages using 3 workers (8/16) 
+  Generating static pages using 3 workers (12/16) 
+✓ Generating static pages using 3 workers (16/16) in 800ms
+  Finalizing page optimization ...
+
+Route (app)                    Revalidate  Expire
+┌ ○ /
+├ ○ /_not-found
+├ ƒ /api/account
+├ ƒ /api/auth/[...nextauth]
+├ ƒ /api/auth/signup
+├ ƒ /api/auth/verify
+├ ƒ /api/avatar-photos
+├ ƒ /api/avatar-photos/[slot]
+├ ƒ /api/avatar-reconstruct
+├ ƒ /api/health
+├ ƒ /api/measurements
+├ ƒ /api/tryon/[...path]
+├ ○ /cart
+├ ○ /create-avatar
+├ ƒ /dashboard
+├ ○ /login
+├ ƒ /profile
+├ ○ /shop                              1h      1y
+├ ƒ /shop/[id]
+├ ƒ /shop/[id]/try-on
+├ ○ /signup
+└ ƒ /try-on
+
+
+ƒ Proxy (Middleware)
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
